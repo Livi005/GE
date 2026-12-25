@@ -41,18 +41,18 @@ public class InstitutionService : IInstitutionService
     public async Task<Result<InstitutionDto>> CreateAsync(
         CreateInstitutionDto dto, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.Domain))
-            return Result.Failure<InstitutionDto>(Error.Validation("Name y Domain son requeridos."));
+        if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.Domain) || !Enum.IsDefined(typeof(InstitutionPlan), dto.Plan))
+            return Result.Failure<InstitutionDto>(Error.Validation("Nombre, dominio y plan válido son requeridos."));
 
         var exists = await _unitOfWork.Repository<Institution>().Query()
-            .AnyAsync(i => i.Domain == dto.Domain, cancellationToken);
+            .AnyAsync(i => i.Domain == dto.Domain.Trim().ToLower(), cancellationToken);
         if (exists)
             return Result.Failure<InstitutionDto>(Error.Conflict("Ya existe una institución con ese dominio."));
 
         var entity = new Institution
         {
-            Name = dto.Name,
-            Domain = dto.Domain,
+            Name = dto.Name.Trim(),
+            Domain = dto.Domain.Trim().ToLowerInvariant(),
             Email = dto.Email,
             Phone = dto.Phone,
             Plan = (InstitutionPlan)dto.Plan,
@@ -73,8 +73,13 @@ public class InstitutionService : IInstitutionService
         var entity = await _unitOfWork.Repository<Institution>().GetByIdAsync(id, cancellationToken);
         if (entity is null) return Result.NotFound<InstitutionDto>("Institution", id);
 
-        entity.Name = dto.Name;
-        entity.Domain = dto.Domain;
+        if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.Domain) || !Enum.IsDefined(typeof(InstitutionPlan), dto.Plan))
+            return Result.Failure<InstitutionDto>(Error.Validation("Nombre, dominio y plan válido son requeridos."));
+        var domain = dto.Domain.Trim().ToLowerInvariant();
+        if (await _unitOfWork.Repository<Institution>().Query().AnyAsync(i => i.IdInstitution != id && i.Domain == domain, cancellationToken))
+            return Result.Failure<InstitutionDto>(Error.Conflict("Ya existe una institución con ese dominio."));
+        entity.Name = dto.Name.Trim();
+        entity.Domain = domain;
         entity.Email = dto.Email;
         entity.Phone = dto.Phone;
         entity.Plan = (InstitutionPlan)dto.Plan;

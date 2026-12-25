@@ -7,6 +7,8 @@ import LoadingState from '../components/LoadingState';
 export default function InstitutionsPage() {
   const [institutions, setInstitutions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterPlan, setFilterPlan] = useState('all');
   
@@ -15,17 +17,18 @@ export default function InstitutionsPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState({ name: '', domain: '', email: '', phone: '' });
+  const [formData, setFormData] = useState({ name: '', domain: '', email: '', phone: '', plan: 0 });
 
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await apiClient.get('/api/institutions');
       setInstitutions(res.data?.value || res.data || []);
     } catch (err) {
-      console.error(err);
+      setError('No se pudieron cargar las instituciones.');
     } finally {
       setLoading(false);
     }
@@ -34,33 +37,36 @@ export default function InstitutionsPage() {
   const handleOpenModal = (inst?: any) => {
     if (inst) {
       setEditingId(inst.idInstitution);
-      setFormData({ name: inst.name, domain: inst.domain, email: inst.email || '', phone: inst.phone || '' });
+      setFormData({ name: inst.name, domain: inst.domain, email: inst.email || '', phone: inst.phone || '', plan: inst.plan });
     } else {
       setEditingId(null);
-      setFormData({ name: '', domain: '', email: '', phone: '' });
+      setFormData({ name: '', domain: '', email: '', phone: '', plan: 0 });
     }
+    setError('');
     setIsModalOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaving(true);
+    setError('');
     try {
       if (editingId) await apiClient.put(`/api/institutions/${editingId}`, formData);
       else await apiClient.post('/api/institutions', formData);
       setIsModalOpen(false);
       loadData();
     } catch (err) {
-      alert("Error al guardar institución.");
-    }
+      setError("No se pudo guardar la institución. Revisa los datos y si el dominio ya existe.");
+    } finally { setSaving(false); }
   };
 
   const handleDelete = async (id: number) => {
-    if (window.confirm('¿Eliminar esta institución? Esto borrará todos sus datos asociados.')) {
+    if (window.confirm('¿Dar de baja esta institución? Se bloqueará su acceso.')) {
       try {
         await apiClient.delete(`/api/institutions/${id}`);
         loadData();
       } catch (err) {
-        alert("Error al eliminar.");
+        setError("No se pudo dar de baja la institución.");
       }
     }
   };
@@ -75,8 +81,9 @@ export default function InstitutionsPage() {
     return matchesSearch && matchesPlan;
   });
   
-  const totalPages = Math.ceil(filtered.length / itemsPerPage);
-  const currentData = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
+  const page = Math.min(currentPage, totalPages);
+  const currentData = filtered.slice((page - 1) * itemsPerPage, page * itemsPerPage);
 
   if (loading) return <LoadingState message="Cargando instituciones..." />;
 
@@ -94,6 +101,8 @@ export default function InstitutionsPage() {
         </button>
       </div>
 
+      {error && !isModalOpen && <p role="alert" className="rounded-xl bg-red-100 p-3 text-red-800">{error}</p>}
+      {!filtered.length && <p className="text-slate-500">No hay instituciones que coincidan.</p>}
       {/* Filtros */}
       <div className="flex flex-col md:flex-row gap-4">
         <div className="relative flex-1">
@@ -145,7 +154,7 @@ export default function InstitutionsPage() {
         ))}
       </div>
 
-      <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filtered.length} itemsPerPage={itemsPerPage} onPageChange={setCurrentPage} />
+      <Pagination currentPage={page} totalPages={totalPages} totalItems={filtered.length} itemsPerPage={itemsPerPage} onPageChange={setCurrentPage} />
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
@@ -153,13 +162,15 @@ export default function InstitutionsPage() {
             <button onClick={() => setIsModalOpen(false)} className="absolute top-6 right-6 text-slate-400"><X size={24} /></button>
             <h2 className="text-2xl font-display font-bold text-slate-800 dark:text-white mb-6">{editingId ? 'Editar Institución' : 'Nueva Institución'}</h2>
             <form onSubmit={handleSave} className="space-y-4">
+              {error && <p role="alert" className="rounded-xl bg-red-100 p-3 text-red-800">{error}</p>}
               <div><label className="block text-sm font-bold mb-1">Nombre</label><input type="text" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-4 py-2 rounded-xl border dark:bg-slate-700/50 dark:text-white" /></div>
               <div><label className="block text-sm font-bold mb-1">Dominio</label><input type="text" required value={formData.domain} onChange={e => setFormData({...formData, domain: e.target.value})} className="w-full px-4 py-2 rounded-xl border dark:bg-slate-700/50 dark:text-white" /></div>
               <div><label className="block text-sm font-bold mb-1">Email</label><input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full px-4 py-2 rounded-xl border dark:bg-slate-700/50 dark:text-white" /></div>
               <div><label className="block text-sm font-bold mb-1">Teléfono</label><input type="text" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full px-4 py-2 rounded-xl border dark:bg-slate-700/50 dark:text-white" /></div>
+              <div><label className="block text-sm font-bold mb-1">Plan</label><select value={formData.plan} onChange={e => setFormData({...formData, plan:Number(e.target.value)})} className="w-full px-4 py-2 rounded-xl border dark:bg-slate-700/50 dark:text-white"><option value={0}>Prueba</option><option value={1}>Básico</option><option value={2}>Premium</option></select></div>
               <div className="flex justify-end gap-3 pt-4">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-2 rounded-xl text-slate-600 font-semibold">Cancelar</button>
-                <button type="submit" className="btn-lyra px-6 py-2">Guardar</button>
+                <button type="submit" disabled={saving} className="btn-lyra px-6 py-2 disabled:opacity-60">{saving ? "Guardando..." : "Guardar"}</button>
               </div>
             </form>
           </div>

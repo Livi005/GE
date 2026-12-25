@@ -33,7 +33,7 @@ public class IdentityManager : IIdentityManager
     public async Task<bool> CheckCredentialsAsync(string username, string password)
     {
         var user = await _userManager.FindByNameAsync(username);
-        return user is not null && await _userManager.CheckPasswordAsync(user, password);
+        return user is not null && !await _userManager.IsLockedOutAsync(user) && await _userManager.CheckPasswordAsync(user, password);
     }
 
     public async Task<bool> IsInRoleAsync(string userId, string role)

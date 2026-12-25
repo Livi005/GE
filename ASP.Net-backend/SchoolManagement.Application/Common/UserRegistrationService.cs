@@ -1,4 +1,5 @@
 using SchoolManagement.Infrastructure.Identity;
+using System.Security.Cryptography;
 
 namespace SchoolManagement.Application.Common;
 
@@ -15,7 +16,6 @@ public interface IUserRegistrationService
 public class UserRegistrationService : IUserRegistrationService
 {
     private readonly IIdentityManager _identityManager;
-    private static readonly Random _random = new();
     private const string PasswordChars =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%";
 
@@ -30,7 +30,7 @@ public class UserRegistrationService : IUserRegistrationService
         CancellationToken cancellationToken = default)
     {
         var userName = BuildUserName(role, name, lastName);
-        var password = GeneratePassword(12);
+        var password = GeneratePassword(16);
 
         var user = new User
         {
@@ -89,15 +89,15 @@ public class UserRegistrationService : IUserRegistrationService
 
     private static string GeneratePassword(int length)
     {
-        var chars = new char[length];
-        for (int i = 0; i < length; i++)
-            chars[i] = PasswordChars[_random.Next(PasswordChars.Length)];
-
-        chars[0] = 'A';
-        chars[1] = 'a';
-        chars[2] = '1';
-        chars[3] = '!';
-
-        return new string(chars);
+        string password;
+        do
+        {
+            var chars = new char[length];
+            for (int i = 0; i < length; i++)
+                chars[i] = PasswordChars[RandomNumberGenerator.GetInt32(PasswordChars.Length)];
+            password = new string(chars);
+        } while (!password.Any(char.IsUpper) || !password.Any(char.IsLower) ||
+                 !password.Any(char.IsDigit) || !password.Any(c => !char.IsLetterOrDigit(c)));
+        return password;
     }
 }

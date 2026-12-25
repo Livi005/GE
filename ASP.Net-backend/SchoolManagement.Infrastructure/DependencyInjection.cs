@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,7 +23,7 @@ public static class DependencyInjection
         services.AddDbContext<Context>((sp, options) =>
         {
             options.UseMySQL(
-                configuration.GetConnectionString("DefaultConnection"),
+                configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Falta ConnectionStrings__DefaultConnection."),
                 sql => sql.MigrationsAssembly(typeof(Context).Assembly.FullName));
         });
 

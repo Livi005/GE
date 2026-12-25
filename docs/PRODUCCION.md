@@ -16,7 +16,7 @@ La demo pública es de solo lectura y usa datos locales ficticios, independiente
 9. Abrir http://localhost:8080/ y /demo. Probar /backend/health.
 10. `docker compose logs --tail=100 api` para diagnóstico.
 
-La migración AcademicModules se generó con EF y se incorporó al repositorio (seis tablas nuevas). Se conserva el índice único de documento de estudiante del esquema original. Frontend y backend compilaron con cero errores; se generó un script SQL idempotente. Docker y la ejecución contra MySQL aún requieren validación. NuGet detectó vulnerabilidades en dependencias originales, en especial AutoMapper 14.0.0: sustituir o actualizar con una licencia apropiada y repetir el análisis antes de producción.
+La migración AcademicModules se generó con EF y se incorporó al repositorio (seis tablas nuevas). Se conserva el índice único de documento de estudiante del esquema original. Frontend y backend compilaron con cero errores; se generó un script SQL idempotente. Docker y la ejecución contra MySQL aún requieren validación. Se actualizaron dependencias Microsoft y dependencias frontend; npm audit --omit=dev informó 0 vulnerabilidades después de la actualización. AutoMapper 14.0.0 sigue con avisos de alta severidad: sustituir o actualizar con una licencia apropiada y repetir el análisis antes de producción. Prueba local de API sin BD: cinco rutas privadas devolvieron 401; /health devolvió 503 como corresponde cuando la BD no está disponible. Las siete rutas SPA devolvieron 200 al solicitar HTML; no equivale a una prueba de interacción en navegador.
 
 ## Pruebas de aceptación obligatorias
 - Dos instituciones independientes: intentar leer o modificar registros ajenos, incluidos IDs de relaciones.

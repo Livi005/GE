@@ -47,6 +47,7 @@ public class Context : IdentityDbContext<User>
         if (typeof(T) == typeof(ClassRoomRestriction)) return (IQueryable<T>)(object)Set<ClassRoomRestriction>().Where(x => x.ClassRoom.IdInstitution == id && x.Restriction.IdInstitution == id);
         if (typeof(T) == typeof(ClassRoomTechMean)) return (IQueryable<T>)(object)Set<ClassRoomTechMean>().Where(x => x.ClassRoom.IdInstitution == id && x.TechnologicalMeans.IdInstitution == id);
         if (typeof(T) == typeof(SubjectAuxMean)) return (IQueryable<T>)(object)Set<SubjectAuxMean>().Where(x => x.Subject.IdInstitution == id && x.AuxMean.IdInstitution == id);
+        if (typeof(T) == typeof(ProfessorEvaluation)) return (IQueryable<T>)(object)Set<ProfessorEvaluation>().Where(x => x.Professor.IdInstitution == id && x.Student.IdInstitution == id);
         if (typeof(T) == typeof(Attendance)) return (IQueryable<T>)(object)Set<Attendance>().Where(x => x.Student.IdInstitution == id && x.Subject.IdInstitution == id);
         if (typeof(T) == typeof(Schedule)) return (IQueryable<T>)(object)Set<Schedule>().Where(x => x.Professor.IdInstitution == id && x.Subject.IdInstitution == id && x.ClassRoom.IdInstitution == id);
         if (typeof(T) == typeof(Reservation)) return (IQueryable<T>)(object)Set<Reservation>().Where(x => x.Professor.IdInstitution == id && x.Subject.IdInstitution == id && x.ClassRoom.IdInstitution == id);

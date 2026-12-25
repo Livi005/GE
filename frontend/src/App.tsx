@@ -80,6 +80,9 @@ function App() {
         <Route path="/reserve" element={<ProtectedRoute roles={["Professor"]}><AppLayout><ReservePage /></AppLayout></ProtectedRoute>} />
         
         <Route path="/family" element={<ProtectedRoute roles={["Family", "Director", "Secretary"]}><AppLayout><AcademicModulesPage mode="family" /></AppLayout></ProtectedRoute>} />
+        <Route path="/tasks" element={<ProtectedRoute roles={["Professor", "Student", "Director", "YearHead"]}><AppLayout><AcademicModulesPage mode="tasks" /></AppLayout></ProtectedRoute>} />
+        <Route path="/reports" element={<ProtectedRoute roles={["Director", "Secretary", "YearHead"]}><AppLayout><AcademicModulesPage mode="reports" /></AppLayout></ProtectedRoute>} />
+        <Route path="/billing" element={<ProtectedRoute roles={["Director", "Secretary"]}><AppLayout><AcademicModulesPage mode="billing" /></AppLayout></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

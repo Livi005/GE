@@ -166,7 +166,8 @@ app.Use(async (ctx, next) =>
         { ctx.Response.StatusCode = 403; return; }
         if (ctx.User.IsInRole(Roles.Family) &&
             !(ctx.Request.Path.Equals("/api/academic/family", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsGet(ctx.Request.Method)) &&
-            !ctx.Request.Path.Equals("/identity/change-password", StringComparison.OrdinalIgnoreCase))
+            !ctx.Request.Path.Equals("/identity/change-password", StringComparison.OrdinalIgnoreCase) &&
+            !ctx.Request.Path.StartsWithSegments("/api/user/preferences", StringComparison.OrdinalIgnoreCase))
         { ctx.Response.StatusCode = 403; return; }
     }
     await next();

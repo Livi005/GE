@@ -16,10 +16,16 @@ public class UserPreferencesController : ControllerBase
 
     [HttpGet("{userName}")]
     public async Task<IActionResult> Get(string userName, CancellationToken ct)
-        => this.ToActionResult(await _service.GetAsync(userName, ct));
+        {
+        if (!string.Equals(User.Identity?.Name, userName, StringComparison.OrdinalIgnoreCase)) return Forbid();
+        return this.ToActionResult(await _service.GetAsync(userName, ct));
+    }
 
     [HttpPut("{userName}")]
     public async Task<IActionResult> Update(
         string userName, [FromBody] UserPreferencesDto dto, CancellationToken ct)
-        => this.ToActionResult(await _service.UpdateAsync(userName, dto, ct));
+        {
+        if (!string.Equals(User.Identity?.Name, userName, StringComparison.OrdinalIgnoreCase)) return Forbid();
+        return this.ToActionResult(await _service.UpdateAsync(userName, dto, ct));
+    }
 }

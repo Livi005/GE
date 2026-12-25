@@ -14,19 +14,18 @@ namespace SchoolManagement.Api.Controllers;
 public class IdentityController : ControllerBase
 {
     private readonly IIdentityService _service;
+    private readonly ISuperAdminService _superAdmin;
 
-    public IdentityController(IIdentityService service)
+    public IdentityController(IIdentityService service, ISuperAdminService superAdmin)
     {
         _service = service;
+        _superAdmin = superAdmin;
     }
 
     [HttpPost("register")]
     [Authorize(Roles = Roles.SuperAdmin)]
-    public async Task<IActionResult> Register([FromBody] RegisterDto dto, CancellationToken ct)
-    {
-        var (token, userId) = await _service.CreateUserAsync(dto, ct);
-        return StatusCode(StatusCodes.Status201Created, new { userId, token });
-    }
+    public IActionResult Register([FromBody] RegisterDto dto)
+        => BadRequest(new { message = "Crea las cuentas desde el módulo correspondiente para vincularlas a su perfil e institución." });
 
     [HttpPost("login")]
     [EnableRateLimiting("login")]
@@ -70,13 +69,13 @@ public class IdentityController : ControllerBase
     [HttpDelete("delete/{userId}")]
     [Authorize(Roles = Roles.SuperAdmin)]
     public async Task<IActionResult> DeleteUser(string userId, CancellationToken ct)
-        => this.ToActionResult(await _service.DeleteUserAsync(userId, ct));
+        => this.ToActionResult(await _superAdmin.DeleteUserAsync(userId, ct));
 
     [HttpDelete("me")]
     [Authorize]
-    public async Task<IActionResult> DeleteMyAccount([FromQuery] string userName, CancellationToken ct)
+    public IActionResult DeleteMyAccount([FromQuery] string userName)
         {
         if (!string.Equals(User.Identity?.Name, userName, StringComparison.OrdinalIgnoreCase)) return Forbid();
-        return this.ToActionResult(await _service.DeleteMyAccountAsync(userName, ct));
+        return Conflict(new { message = "Solicita la baja a tu institución para conservar el historial escolar y gestionar la privacidad de tus datos." });
     }
 }

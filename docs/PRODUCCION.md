@@ -16,7 +16,7 @@ La demo pública es de solo lectura y usa datos locales ficticios, independiente
 9. Abrir http://localhost:8080/ y /demo. Probar /backend/health.
 10. `docker compose logs --tail=100 api` para diagnóstico.
 
-El Dockerfile del backend genera provisionalmente la migración EF desde el modelo actual durante la construcción. Antes de una instalación comercial, generar y revisar la migración en el repositorio, comprobarla con datos de prueba, y retirar esa generación del Dockerfile. El frontend se compiló localmente; NuGet y Docker no pudieron verificarse en este entorno.
+La migración AcademicModules se generó con EF y se incorporó al repositorio (seis tablas nuevas). Se conserva el índice único de documento de estudiante del esquema original. Frontend y backend compilaron con cero errores; se generó un script SQL idempotente. Docker y la ejecución contra MySQL aún requieren validación. NuGet detectó vulnerabilidades en dependencias originales, en especial AutoMapper 14.0.0: sustituir o actualizar con una licencia apropiada y repetir el análisis antes de producción.
 
 ## Pruebas de aceptación obligatorias
 - Dos instituciones independientes: intentar leer o modificar registros ajenos, incluidos IDs de relaciones.

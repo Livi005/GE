@@ -256,7 +256,7 @@ public class Context : IdentityDbContext<User>
 
 
             
-            e.HasIndex(x => new { x.IdInstitution, x.DocNumber });
+            e.HasIndex(x => new { x.IdInstitution, x.DocNumber }).IsUnique();
 
 
             e.HasOne(s => s.Course).WithMany(c => c.Students)

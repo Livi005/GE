@@ -1,152 +1,37 @@
-import { useState } from 'react';
-import { UserCog, Search, Plus, Edit2, Trash2, X, Shield, User, Mail, Key } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { apiClient } from '../api/client';
+import { UserCog, Search, Plus, Edit2, Shield, UserCheck, UserX, X, RefreshCw } from 'lucide-react';
+import Pagination from '../components/Pagination';
 
-export default function UserManagementPage() {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formData, setFormData] = useState({ name: '', email: '', role: 'Admin', institution: 'Colegio LYRA' });
-
-  // Datos mockeados
-  const [users, setUsers] = useState([
-    { id: 1, name: 'María González', email: 'maria@lyra.edu', role: 'Admin', institution: 'Colegio LYRA', status: 'Activo' },
-    { id: 2, name: 'Carlos Ruiz', email: 'carlos@sanjose.edu', role: 'Admin', institution: 'Instituto San José', status: 'Activo' },
-    { id: 3, name: 'Ana Torres', email: 'ana@lyra.edu', role: 'Secretary', institution: 'Colegio LYRA', status: 'Activo' },
-    { id: 4, name: 'Luis Gómez', email: 'luis@et4.edu', role: 'Admin', institution: 'Escuela Técnica 4', status: 'Inactivo' },
-  ]);
-
-  const filtered = users.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase()) || u.email.toLowerCase().includes(searchTerm.toLowerCase()));
-
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Simulación de guardado
-    setUsers([...users, { id: Date.now(), ...formData, status: 'Activo' }]);
-    setIsModalOpen(false);
-    setFormData({ name: '', email: '', role: 'Admin', institution: 'Colegio LYRA' });
-  };
-
-  const handleDelete = (id: number) => {
-    if(window.confirm('¿Estás seguro de eliminar este usuario?')) {
-      setUsers(users.filter(u => u.id !== id));
-    }
-  };
-
-  return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-slate-800 dark:text-white flex items-center gap-3">
-            <UserCog className="text-blue-600 dark:text-blue-400" size={32} /> Gestión de Usuarios Globales
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Administra los accesos de administradores y secretarios en todas las instituciones.</p>
-        </div>
-        <button onClick={() => setIsModalOpen(true)} className="btn-lyra px-6 py-3 flex items-center gap-2">
-          <Plus size={20} /> Nuevo Usuario
-        </button>
-      </div>
-
-      <div className="glass-card p-6 dark:bg-slate-800/50 dark:border-slate-700">
-        <div className="relative w-full max-w-md mb-6">
-          <Search className="absolute left-4 top-3 text-slate-400" size={20} />
-          <input 
-            type="text" 
-            placeholder="Buscar por nombre o email..." 
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-white/60 dark:bg-slate-700/50 border border-white/50 dark:border-slate-600 rounded-xl pl-12 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 dark:text-white" 
-          />
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400">
-                <th className="py-4 px-4 font-semibold">Usuario</th>
-                <th className="py-4 px-4 font-semibold">Email</th>
-                <th className="py-4 px-4 font-semibold">Rol</th>
-                <th className="py-4 px-4 font-semibold">Institución</th>
-                <th className="py-4 px-4 font-semibold">Estado</th>
-                <th className="py-4 px-4 font-semibold text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((u) => (
-                <tr key={u.id} className="border-b border-slate-100 dark:border-slate-700 hover:bg-white/40 dark:hover:bg-slate-700/50 transition-colors">
-                  <td className="py-4 px-4 font-medium text-slate-800 dark:text-white flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center text-white font-bold text-xs">
-                      {u.name.charAt(0)}
-                    </div>
-                    {u.name}
-                  </td>
-                  <td className="py-4 px-4 text-slate-600 dark:text-slate-300">{u.email}</td>
-                  <td className="py-4 px-4">
-                    <span className={`px-2 py-1 rounded-md text-xs font-bold ${u.role === 'Admin' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'}`}>
-                      {u.role === 'Admin' ? 'Gestor de Recursos' : u.role}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4 text-slate-600 dark:text-slate-300">{u.institution}</td>
-                  <td className="py-4 px-4">
-                    <span className={`flex items-center gap-2 text-xs font-bold ${u.status === 'Activo' ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
-                      <span className={`w-2 h-2 rounded-full ${u.status === 'Activo' ? 'bg-green-500' : 'bg-red-500'}`}></span>
-                      {u.status}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4 text-right flex justify-end gap-2">
-                    <button className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-lg transition-colors"><Edit2 size={18} /></button>
-                    <button onClick={() => handleDelete(u.id)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-slate-700 rounded-lg transition-colors"><Trash2 size={18} /></button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* MODAL CREAR USUARIO */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="glass-card w-full max-w-md p-8 relative dark:bg-slate-800 dark:border-slate-700">
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-6 right-6 text-slate-400 hover:text-slate-800 dark:hover:text-white"><X size={24} /></button>
-            <h2 className="text-2xl font-display font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-2"><Shield size={24} className="text-purple-500"/> Nuevo Usuario</h2>
-            <form onSubmit={handleSave} className="space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Nombre Completo</label>
-                <input type="text" required value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full px-4 py-2 rounded-xl border border-white/60 dark:border-slate-600 bg-white/50 dark:bg-slate-700/50 dark:text-white" placeholder="Ej. Juan Pérez" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Correo Electrónico</label>
-                <input type="email" required value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full px-4 py-2 rounded-xl border border-white/60 dark:border-slate-600 bg-white/50 dark:bg-slate-700/50 dark:text-white" placeholder="ejemplo@lyra.edu" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Rol</label>
-                  <select value={formData.role} onChange={(e) => setFormData({...formData, role: e.target.value})} className="w-full px-4 py-2 rounded-xl border border-white/60 dark:border-slate-600 bg-white/50 dark:bg-slate-700/50 dark:text-white">
-                    <option value="Secretary">Secretaría</option>
-                    <option value="SuperAdmin">SuperAdmin</option>
-                    <option value="Director">Director</option>
-                    <option value="Maintenance">Gestor de Recursos</option>
-                    <option value="Secretary">Secretaría</option>
-                    <option value="Professor">Docente</option>
-                    <option value="Student">Estudiante</option>
-                    <option value="YearHead">Jefe de Año</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Institución</label>
-                  <select value={formData.institution} onChange={(e) => setFormData({...formData, institution: e.target.value})} className="w-full px-4 py-2 rounded-xl border border-white/60 dark:border-slate-600 bg-white/50 dark:bg-slate-700/50 dark:text-white">
-                    <option value="Colegio LYRA">Colegio LYRA</option>
-                    <option value="Instituto San José">Instituto San José</option>
-                    <option value="Escuela Técnica 4">Escuela Técnica 4</option>
-                  </select>
-                </div>
-              </div>
-              <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-2 rounded-xl text-slate-600 dark:text-slate-300 font-semibold hover:bg-white/50 dark:hover:bg-slate-700/50">Cancelar</button>
-                <button type="submit" className="btn-lyra px-6 py-2 flex items-center gap-2"><Key size={18}/> Crear Usuario</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+type Account={id:string;userName:string;email:string;role:string;institutionId:number|null;institutionName:string;isActive:boolean};
+type Institution={idInstitution:number;name:string;status:number};
+const roles:Record<string,string>={SuperAdmin:'Administración global',Director:'Dirección',Secretary:'Secretaría',Maintenance:'Recursos',Professor:'Docente',Student:'Estudiante',YearHead:'Jefe de año',Family:'Familia'};
+const creatable=['Director','Secretary','Maintenance','YearHead'];
+const empty={userName:'',email:'',password:'',role:'Director',institutionId:''};
+const field='w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5';
+function message(e:unknown){const err=e as {response?:{data?:{detail?:string;message?:string;title?:string}}};return err.response?.data?.detail||err.response?.data?.message||err.response?.data?.title||'No se pudo completar la operación.'}
+export default function UserManagementPage(){
+ const [users,setUsers]=useState<Account[]>([]),[institutions,setInstitutions]=useState<Institution[]>([]);
+ const [query,setQuery]=useState(''),[roleFilter,setRoleFilter]=useState(''),[statusFilter,setStatusFilter]=useState('');
+ const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [page,setPage]=useState(1),[modal,setModal]=useState<'create'|'edit'|null>(null),[editing,setEditing]=useState<Account|null>(null),[form,setForm]=useState(empty);
+ const load=useCallback(async()=>{setLoading(true);setError('');try{const [a,b]=await Promise.all([apiClient.get<Account[]>('/api/superadmin/users'),apiClient.get<Institution[]>('/api/institutions')]);setUsers(a.data);setInstitutions(b.data)}catch(e){setError(message(e))}finally{setLoading(false)}},[]);
+ useEffect(()=>{void load()},[load]);
+ const filtered=useMemo(()=>users.filter(u=>[u.userName,u.email,roles[u.role]||u.role,u.institutionName].some(v=>v.toLowerCase().includes(query.trim().toLowerCase()))&&(!roleFilter||u.role===roleFilter)&&(!statusFilter||u.isActive===(statusFilter==='active'))),[users,query,roleFilter,statusFilter]);
+ const pages=Math.max(1,Math.ceil(filtered.length/10)),current=Math.min(page,pages);
+ const close=()=>{setModal(null);setEditing(null);setForm(empty)};
+ const create=()=>{setForm(empty);setEditing(null);setModal('create');setError('');setNotice('')};
+ const edit=(u:Account)=>{setEditing(u);setForm({...empty,email:u.email,userName:u.userName,role:u.role,institutionId:String(u.institutionId??'')});setModal('edit');setError('');setNotice('')};
+ const save=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');setNotice('');try{
+ if(modal==='edit'&&editing){await apiClient.put('/api/superadmin/users/'+encodeURIComponent(editing.id),{email:form.email,role:editing.role,institutionId:editing.institutionId})}
+ else {await apiClient.post('/api/superadmin/users',{userName:form.userName.trim(),email:form.email.trim(),password:form.password,role:form.role,institutionId:Number(form.institutionId)})}
+ close();setNotice('Cuenta guardada.');await load();
+ }catch(e){setError(message(e))}finally{setBusy(false)}};
+ const toggle=async(u:Account)=>{if(!window.confirm(u.isActive?'¿Suspender esta cuenta? Se cerrarán sus sesiones; se conservan los expedientes.':'¿Reactivar esta cuenta?'))return;setBusy(true);setError('');setNotice('');try{await apiClient.put('/api/superadmin/users/'+encodeURIComponent(u.id)+'/status',{isActive:!u.isActive});setNotice(u.isActive?'Cuenta suspendida.':'Cuenta reactivada.');await load()}catch(e){setError(message(e))}finally{setBusy(false)}};
+ return <div className="space-y-6"><header className="flex flex-wrap justify-between items-start gap-4"><div><h1 className="text-3xl font-display font-bold flex items-center gap-3"><UserCog className="text-purple-600"/>Usuarios globales</h1><p className="mt-1 text-slate-600 dark:text-slate-300">Consulta y administra cuentas reales de las instituciones.</p></div><button className="btn-lyra px-5 py-3 flex items-center gap-2" onClick={create} disabled={busy||loading}><Plus size={19}/> Nueva cuenta</button></header>
+ {error&&!modal&&<div role="alert" className="rounded-xl bg-red-100 text-red-900 p-3">{error}</div>}{notice&&<div role="status" className="rounded-xl bg-green-100 text-green-900 p-3">{notice}</div>}
+ <section className="glass-card p-5 space-y-4"><div className="flex flex-wrap gap-3 items-center"><label className="flex items-center gap-2 grow min-w-48"><Search size={18}/><input className={field} aria-label="Buscar cuentas" placeholder="Usuario, correo o institución" value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></label><select className="rounded-xl border p-2.5 bg-white dark:bg-slate-800" aria-label="Filtrar por rol" value={roleFilter} onChange={e=>{setRoleFilter(e.target.value);setPage(1)}}><option value="">Todos los roles</option>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><select className="rounded-xl border p-2.5 bg-white dark:bg-slate-800" aria-label="Filtrar estado" value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1)}}><option value="">Todos los estados</option><option value="active">Activa</option><option value="inactive">Suspendida</option></select><button aria-label="Actualizar" disabled={busy||loading} className="rounded-xl border p-2.5" onClick={()=>void load()}><RefreshCw size={20}/></button></div>
+ {loading?<p role="status">Cargando cuentas…</p>:<><p className="text-sm text-slate-600 dark:text-slate-300">{filtered.length} cuentas</p><div className="overflow-x-auto"><table className="w-full text-left min-w-[750px]"><thead><tr>{['Usuario','Correo','Rol','Institución','Estado','Acciones'].map(h=><th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>{filtered.slice((current-1)*10,current*10).map(u=><tr key={u.id}><td className="p-3 font-semibold">{u.userName}</td><td className="p-3">{u.email||'—'}</td><td className="p-3">{roles[u.role]||u.role||'Sin rol'}</td><td className="p-3">{u.institutionName||'—'}</td><td className="p-3"><span className={'rounded-full px-3 py-1 text-xs font-bold '+(u.isActive?'bg-green-100 text-green-800':'bg-amber-100 text-amber-900')}>{u.isActive?'Activa':'Suspendida'}</span></td><td className="p-3"><div className="flex gap-2">{u.role!=='SuperAdmin'?<><button disabled={busy} onClick={()=>edit(u)} aria-label={'Editar '+u.userName} className="p-2 rounded-lg text-purple-700 dark:text-purple-300"><Edit2 size={17}/></button><button disabled={busy} onClick={()=>void toggle(u)} aria-label={(u.isActive?'Suspender ':'Reactivar ')+u.userName} className="p-2 rounded-lg text-purple-700 dark:text-purple-300">{u.isActive?<UserX size={17}/>:<UserCheck size={17}/>}</button></>:<span className="text-sm text-slate-500">Protegida</span>}</div></td></tr>)}{!filtered.length&&<tr><td className="p-5 text-center" colSpan={6}>No hay cuentas que coincidan.</td></tr>}</tbody></table></div><Pagination currentPage={current} totalPages={pages} totalItems={filtered.length} itemsPerPage={10} onPageChange={setPage}/></>}</section>
+ {modal&&<div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="account-title" className="glass-card bg-white dark:bg-slate-900 p-6 w-full max-w-lg max-h-[90vh] overflow-auto"><div className="flex justify-between gap-3 mb-4"><h2 id="account-title" className="text-xl font-bold flex gap-2"><Shield size={22}/> {modal==='create'?'Nueva cuenta':'Editar correo'}</h2><button disabled={busy} aria-label="Cerrar" onClick={close}><X/></button></div>{error&&<p role="alert" className="bg-red-100 text-red-900 p-3 rounded-xl mb-3">{error}</p>}<form className="space-y-4" onSubmit={save}><label className="block">Usuario<input className={field} required maxLength={80} disabled={modal==='edit'} value={form.userName} onChange={e=>setForm({...form,userName:e.target.value})}/></label><label className="block">Correo electrónico<input className={field} type="email" maxLength={256} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>{modal==='create'&&<><label className="block">Contraseña inicial<input className={field} type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label><label className="block">Rol<select className={field} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{creatable.map(r=><option key={r} value={r}>{roles[r]}</option>)}</select></label><label className="block">Institución<select className={field} required value={form.institutionId} onChange={e=>setForm({...form,institutionId:e.target.value})}><option value="">Seleccionar institución</option>{institutions.filter(i=>i.status===0).map(i=><option key={i.idInstitution} value={i.idInstitution}>{i.name}</option>)}</select></label><p className="text-sm text-slate-600 dark:text-slate-300">Docentes, estudiantes y familiares se crean en sus módulos propios.</p></>}<div className="flex justify-end gap-3"><button type="button" className="px-4 py-2 rounded-xl border" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="btn-lyra px-4 py-2" disabled={busy}>{busy?'Guardando…':'Guardar'}</button></div></form></div></div>}
+ </div>
 }

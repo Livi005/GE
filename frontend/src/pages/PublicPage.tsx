@@ -1,37 +1,22 @@
 import { Link } from 'react-router-dom';
-import { School, Users, CalendarDays, ChartNoAxesCombined, ClipboardList, Monitor, ShieldCheck, ArrowRight } from 'lucide-react';
-
-const features = [
-  { title: 'Gestión académica', icon: School, description: 'Organiza estudiantes, cursos, asignaturas y calificaciones.', view: 'students' },
-  { title: 'Profesores', icon: ClipboardList, description: 'Asistencia, horarios y planificación docente.', view: 'teacher' },
-  { title: 'Estudiantes y familias', icon: Users, description: 'Consulta del progreso y actividades académicas.', view: 'family' },
-  { title: 'Aulas y medios', icon: Monitor, description: 'Control de espacios, recursos y reservas.', view: 'resources' },
-  { title: 'Informes', icon: ChartNoAxesCombined, description: 'Indicadores académicos para apoyar decisiones.', view: 'reports' },
-  { title: 'Organización escolar', icon: CalendarDays, description: 'Calendario y tareas de cada asignatura.', view: 'tasks' }
+import { School, Users, CalendarDays, ChartNoAxesCombined, ClipboardList, Monitor, ShieldCheck, Wallet, GraduationCap, CheckCircle2, BookOpen } from 'lucide-react';
+import { PreviewChart } from './DemoPage';
+const features=[
+ { title:'Gestión académica',icon:School,description:'Estudiantes, cursos, asignaturas y calificaciones.',view:'students'},
+ { title:'Docencia',icon:ClipboardList,description:'Asistencia, horarios y seguimiento de estudiantes.',view:'teacher'},
+ { title:'Portal de familia',icon:Users,description:'Consulta del progreso y asistencia de los estudiantes.',view:'family'},
+ { title:'Tareas y planificación',icon:CalendarDays,description:'Actividades, entregas y planificación de clases.',view:'tasks'},
+ { title:'Aulas y recursos',icon:Monitor,description:'Organiza espacios, medios y reservas.',view:'resources'},
+ { title:'Informes académicos',icon:ChartNoAxesCombined,description:'Indicadores académicos para apoyar decisiones.',view:'reports'},
+ { title:'Facturación opcional',icon:Wallet,description:'Registro de cargos y pagos internos, si la institución lo necesita.',view:'billing'}
 ];
-export default function PublicPage() {
-  return <div className="min-h-screen text-slate-900 bg-slate-50">
-    <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b">
-      <div className="max-w-6xl mx-auto px-5 py-3 flex justify-between items-center gap-3">
-        <Link to="/" className="flex items-center gap-2 font-display text-2xl font-bold"><img src="/assets/flor.png" alt="" className="w-10 h-10 object-contain"/> LYRA</Link>
-        <Link to="/login" className="px-4 py-2 border border-purple-300 rounded-xl font-bold text-purple-800">Iniciar sesión</Link>
-      </div>
-    </header>
-    <main>
-      <section className="relative bg-cover bg-center" style={{backgroundImage:"url('/assets/fondo_acceso_claro.jpg')"}}>
-        <div className="bg-white/60"><div className="max-w-6xl mx-auto px-5 py-16 md:py-24 grid md:grid-cols-2 gap-10 items-center">
-          <div><p className="text-purple-800 font-semibold mb-3">Gestión educativa</p><h1 className="font-display text-4xl md:text-6xl font-extrabold leading-tight">Tu institución, <span className="text-purple-700">conectada.</span></h1>
-          <p className="text-lg mt-5 max-w-lg">Organiza la vida académica, conecta a tu comunidad y administra los recursos de tu centro educativo.</p>
-          <div className="flex flex-wrap gap-3 mt-8"><Link className="btn-lyra px-5 py-3 inline-flex gap-2 items-center" to="/demo">Explorar demostración <ArrowRight size={18}/></Link><a href="#funciones" className="px-5 py-3 rounded-xl border border-purple-300 font-semibold bg-white/80">Ver funcionalidades</a></div></div>
-          <div className="glass-card bg-white/90 p-5 shadow-xl">
-            <div className="flex items-center gap-2 mb-5"><img src="/assets/flor.png" alt="" className="w-8 h-8"/> <b>Panel de ejemplo</b><span className="ml-auto text-xs text-slate-500">Datos ficticios</span></div>
-            <div className="grid grid-cols-2 gap-3">{[['Estudiantes','120'],['Docentes','12'],['Asistencia','94%'],['Cursos','6']].map(([label,value])=><div key={label} className="rounded-xl bg-purple-50 p-4"><p className="text-sm">{label}</p><strong className="text-3xl text-purple-800">{value}</strong></div>)}</div>
-            <div className="mt-5 border-t pt-4"><b>Asistencia semanal</b><div className="flex gap-3 items-end h-28 mt-3">{[90,96,93,98,92].map((v,i)=><div key={i} className="flex-1 flex flex-col justify-end h-full"><div className="bg-gradient-to-t from-purple-600 to-pink-400 rounded-t" style={{height:v+'%'}}/><span className="text-xs text-center">{["L","M","X","J","V"][i]}</span></div>)}</div></div>
-          </div>
-        </div></div>
-      </section>
-      <section id="funciones" className="max-w-6xl mx-auto px-5 py-14"><h2 className="text-3xl font-display font-bold mb-7">Explora las funcionalidades</h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{features.map(f=><Link to={'/demo?view='+f.view} key={f.title} className="glass-card bg-white p-6 hover:shadow-lg transition"><f.icon size={30} className="text-purple-600 mb-4"/><h3 className="text-xl font-bold">{f.title}</h3><p className="text-slate-600 mt-2">{f.description}</p><span className="inline-flex items-center gap-2 text-purple-700 mt-4 font-semibold">Ver ejemplo <ArrowRight size={15}/></span></Link>)}</div></section>
-      <section className="max-w-6xl mx-auto px-5 pb-14"><div className="rounded-2xl bg-gradient-to-r from-blue-100 via-purple-100 to-pink-100 p-6 flex flex-col sm:flex-row items-center gap-4"><ShieldCheck size={40} className="text-purple-700"/><div className="flex-1"><h2 className="text-xl font-bold">Tu información no es pública</h2><p>La demostración utiliza exclusivamente datos ficticios y no conecta con expedientes reales.</p></div><Link to="/demo" className="btn-lyra px-5 py-3">Probar demo</Link></div></section>
-    </main><footer className="border-t text-center px-5 py-6 text-sm">LYRA · Desarrollado por Olivia Ibañez Mustelier</footer>
-  </div>
+export default function PublicPage({previewOnly=false}:{previewOnly?:boolean}){
+ return <div className="lyra-public">
+  <header className="lyra-public-header"><div className="lyra-container lyra-public-nav"><Link to="/" className="lyra-brand"><img src="/assets/flor.png" alt=""/><div><strong>LYRA</strong><small>Gestión escolar</small></div></Link><nav><a href="#funciones" onClick={e=>{e.preventDefault();document.getElementById('funciones')?.scrollIntoView({behavior:'smooth'})}}>Funcionalidades</a><Link to="/demo">Demostración</Link></nav><Link className="lyra-outline" to={previewOnly?'/demo':'/login'}>{previewOnly?'Abrir demo':'Iniciar sesión'}</Link></div></header>
+  <main><section className="lyra-hero"><div className="lyra-container lyra-hero-grid"><div className="lyra-hero-copy"><span className="lyra-eyebrow"><School size={17}/> Gestión integral de instituciones educativas</span><h1>Una escuela.<br/>Todas sus áreas.<br/><span>Una plataforma.</span></h1><p>Conecta al equipo docente, la dirección, las familias y los estudiantes en un espacio de trabajo organizado.</p><div className="lyra-hero-actions"><Link className="lyra-primary" to="/demo">Explorar demostración</Link><a className="lyra-outline" href="#funciones" onClick={e=>{e.preventDefault();document.getElementById('funciones')?.scrollIntoView({behavior:'smooth'})}}>Ver funcionalidades</a></div><div className="lyra-hero-note"><ShieldCheck size={19}/> Demo de solo lectura · Datos ficticios</div></div>
+  <div className="lyra-preview"><div className="lyra-preview-title"><img src="/assets/flor.png" alt=""/><div><strong>LYRA · Panel general</strong><small>Institución de ejemplo</small></div><span className="lyra-pill">Vista previa</span></div><div className="lyra-preview-metrics">{[{title:'Estudiantes',value:'120',icon:Users},{title:'Docentes',value:'12',icon:GraduationCap},{title:'Asistencia',value:'94%',icon:CheckCircle2},{title:'Cursos',value:'6',icon:BookOpen}].map(m=><div key={m.title}><m.icon size={19}/><small>{m.title}</small><strong>{m.value}</strong></div>)}</div><PreviewChart/><Link className="lyra-preview-link" to="/demo">Ver panel completo</Link></div></div></section>
+  <section id="funciones" className="lyra-container lyra-features"><div className="lyra-section-title"><h2>Una plataforma para cada área de la escuela</h2><p>Explora las vistas de ejemplo y conoce cómo se organiza cada módulo.</p></div><div className="lyra-feature-grid">{features.map(f=><Link to={'/demo?view='+f.view} className="lyra-feature" key={f.view}><span className="lyra-feature-icon"><f.icon size={25}/></span><h3>{f.title}</h3><p>{f.description}</p><span className="lyra-feature-link">Ver módulo</span></Link>)}</div></section>
+  <section className="lyra-container lyra-privacy"><div><ShieldCheck size={36}/><div><h2>Conoce LYRA sin exponer información personal</h2><p>La demostración no accede a cuentas, expedientes ni bases de datos reales.</p></div></div><Link to="/demo" className="lyra-primary">Probar LYRA</Link></section></main>
+  <footer className="lyra-container lyra-public-footer"><Link className="lyra-brand" to="/"><img src="/assets/flor.png" alt=""/><strong>LYRA</strong></Link><div>Desarrollado por <strong>Olivia Ibañez Mustelier</strong><small>Licenciada en Ciencias de la Computación</small></div></footer>
+ </div>
 }

@@ -4,6 +4,8 @@ using SchoolManagement.Application.ApplicationServices.Maps_Dto.Institution;
 using SchoolManagement.Application.ApplicationServices.Maps_Dto.SuperAdmin;
 using SchoolManagement.Application.Common;
 using SchoolManagement.Domain.Entities;
+using SchoolManagement.Domain.Common;
+using SchoolManagement.Infrastructure;
 using SchoolManagement.Infrastructure.Common.GenericInterface;
 using SchoolManagement.Infrastructure.Identity;
 
@@ -13,16 +15,18 @@ public class SuperAdminService : ISuperAdminService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIdentityManager _identityManager;
-    private readonly IUserRegistrationService _userRegistration;
+    private readonly Context _context;
+
+    private static bool Active(User user) => !(user.LockoutEnabled && user.LockoutEnd > DateTimeOffset.UtcNow);
 
     public SuperAdminService(
         IUnitOfWork unitOfWork,
         IIdentityManager identityManager,
-        IUserRegistrationService userRegistration)
+        Context context)
     {
         _unitOfWork = unitOfWork;
         _identityManager = identityManager;
-        _userRegistration = userRegistration;
+        _context = context;
     }
 
     public async Task<Result<SuperAdminDashboardDto>> GetDashboardAsync(
@@ -56,7 +60,7 @@ public class SuperAdminService : ISuperAdminService
         {
             TotalInstitutions = institutions.Count,
             TotalUsers = totalUsers,
-            Uptime = "99.9%",
+            Uptime = "Sin medición",
             Institutions = institutionDtos
         });
     }
@@ -90,7 +94,7 @@ public class SuperAdminService : ISuperAdminService
                 InstitutionName = institutionId.HasValue && instById.ContainsKey(institutionId.Value)
                     ? instById[institutionId.Value]
                     : "",
-                IsActive = true
+                IsActive = Active(user)
             });
         }
 
@@ -100,47 +104,73 @@ public class SuperAdminService : ISuperAdminService
     public async Task<Result<UserGlobalDto>> CreateUserAsync(
         CreateUserGlobalDto dto, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(dto.UserName) || string.IsNullOrWhiteSpace(dto.Password))
-            return Result.Failure<UserGlobalDto>(Error.Validation("UserName y Password son requeridos."));
+        if (string.IsNullOrWhiteSpace(dto.UserName) || string.IsNullOrWhiteSpace(dto.Password) ||
+            dto.Password.Length < 12 || dto.UserName.Trim().Length > 80)
+            return Result.Failure<UserGlobalDto>(Error.Validation("Usuario requerido (máximo 80 caracteres) y contraseña de al menos 12 caracteres."));
+        var allowed = new[] { Roles.Director, Roles.Secretary, Roles.Maintenance, Roles.YearHead };
+        if (!allowed.Contains(dto.Role))
+            return Result.Failure<UserGlobalDto>(Error.Validation("Crea profesores, estudiantes y familiares desde sus módulos. Los administradores globales se crean mediante bootstrap."));
+        if (!dto.InstitutionId.HasValue || !await _context.Institutions.AnyAsync(i => i.IdInstitution == dto.InstitutionId.Value && !i.IsDeleted && i.Status == InstitutionStatus.Active, cancellationToken))
+            return Result.Failure<UserGlobalDto>(Error.Validation("Selecciona una institución activa."));
+        if (!string.IsNullOrWhiteSpace(dto.Email) && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(dto.Email))
+            return Result.Failure<UserGlobalDto>(Error.Validation("Correo no válido."));
 
-        var (user, _) = await _userRegistration.RegisterUserAsync(
-            dto.Role, dto.UserName, "global", dto.InstitutionId, cancellationToken);
-
-        // Asignar perfil según rol
+        await using var tx = await _context.Database.BeginTransactionAsync(cancellationToken);
+        var (ok, user, errors) = await _identityManager.CreateUserAsync(new User
+        {
+            UserName = dto.UserName.Trim(),
+            Email = string.IsNullOrWhiteSpace(dto.Email) ? null : dto.Email.Trim(),
+            LockoutEnabled = true
+        }, dto.Password);
+        if (!ok || user is null)
+            return Result.Failure<UserGlobalDto>(Error.Validation(string.Join(", ", errors)));
+        var (roleOk, roleErrors) = await _identityManager.AddRoleAsync(user.Id, dto.Role);
+        if (!roleOk)
+            return Result.Failure<UserGlobalDto>(Error.Validation(string.Join(", ", roleErrors)));
         await AssignProfileAsync(user, dto.Role, dto.InstitutionId, cancellationToken);
-
+        await tx.CommitAsync(cancellationToken);
         return await GetUserByIdAsync(user.Id, cancellationToken);
     }
 
     public async Task<Result<UserGlobalDto>> UpdateUserAsync(
         string userId, UpdateUserGlobalDto dto, CancellationToken cancellationToken = default)
     {
-        var user = await _identityManager.FindByUserNameAsync(userId);
-        if (user is null)
-        {
-            // buscar por id
-            var all = _identityManager.ListUsers();
-            user = all.FirstOrDefault(u => u.Id == userId);
-        }
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null) return Result.NotFound<UserGlobalDto>("User", userId);
-
-        if (!string.IsNullOrWhiteSpace(dto.Email))
-        {
-            user.Email = dto.Email;
-            await _identityManager.UpdateUserAsync(user);
-        }
-
+        var roles = await _identityManager.GetRolesAsync(user.Id);
+        if (roles.Contains(Roles.SuperAdmin))
+            return Result.Failure<UserGlobalDto>(Error.Validation("No se modifica una cuenta global desde este módulo."));
+        var currentRole = roles.FirstOrDefault() ?? "";
+        var currentInstitution = await ResolveInstitutionIdAsync(user.Id, currentRole, cancellationToken);
+        if ((!string.IsNullOrWhiteSpace(dto.Role) && dto.Role != currentRole) ||
+            (dto.InstitutionId.HasValue && dto.InstitutionId != currentInstitution))
+            return Result.Failure<UserGlobalDto>(Error.Validation("El rol y la institución no se pueden cambiar aquí."));
+        if (!string.IsNullOrWhiteSpace(dto.Email) && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(dto.Email))
+            return Result.Failure<UserGlobalDto>(Error.Validation("Correo no válido."));
+        user.Email = string.IsNullOrWhiteSpace(dto.Email) ? null : dto.Email.Trim();
+        user.EmailConfirmed = false;
+        var (ok, errors) = await _identityManager.UpdateUserAsync(user);
+        if (!ok) return Result.Failure<UserGlobalDto>(Error.Validation(string.Join(", ", errors)));
         return await GetUserByIdAsync(user.Id, cancellationToken);
     }
 
-    public async Task<Result> DeleteUserAsync(string userId, CancellationToken cancellationToken = default)
+    public async Task<Result> SetActiveAsync(string userId, bool active, CancellationToken cancellationToken = default)
     {
-        var (succeeded, errors) = await _identityManager.DeleteUserAsync(userId);
-        if (!succeeded)
-            return Result.Failure(Error.Validation(string.Join(", ", errors)));
-
-        return Result.Success();
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null) return Result.Failure(Error.NotFound("User", userId));
+        if (await _identityManager.IsInRoleAsync(user.Id, Roles.SuperAdmin))
+            return Result.Failure(Error.Validation("No se suspende una cuenta de administración global desde este módulo."));
+        user.LockoutEnabled = true;
+        user.LockoutEnd = active ? null : new DateTimeOffset(2099, 12, 31, 0, 0, 0, TimeSpan.Zero);
+        user.AccessFailedCount = 0;
+        // Cambia la marca de seguridad para invalidar los JWT ya emitidos.
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
+        var (ok, errors) = await _identityManager.UpdateUserAsync(user);
+        return ok ? Result.Success() : Result.Failure(Error.Validation(string.Join(", ", errors)));
     }
+
+    public Task<Result> DeleteUserAsync(string userId, CancellationToken cancellationToken = default)
+        => SetActiveAsync(userId, false, cancellationToken);
 
     // ---------- Helpers ----------
 
@@ -170,7 +200,7 @@ public class SuperAdminService : ISuperAdminService
             Role = role,
             InstitutionId = institutionId,
             InstitutionName = instName,
-            IsActive = true
+            IsActive = Active(user)
         });
     }
 
@@ -199,6 +229,9 @@ public class SuperAdminService : ISuperAdminService
                 var maint = await _unitOfWork.Repository<MaintenanceWorker>().Query()
                     .FirstOrDefaultAsync(m => m.UserId == userId, cancellationToken);
                 return maint?.IdInstitution;
+            case "Family":
+                var linked = await _context.FamilyLinks.Where(l => l.FamilyUserId == userId).Select(l => l.IdInstitution).Distinct().Take(2).ToListAsync(cancellationToken);
+                return linked.Count == 1 ? linked[0] : null;
             case "YearHead":
                 var yh = await _unitOfWork.Repository<YearHead>().Query()
                     .FirstOrDefaultAsync(y => y.UserId == userId, cancellationToken);
@@ -211,7 +244,7 @@ public class SuperAdminService : ISuperAdminService
     private async Task AssignProfileAsync(
         User user, string role, int? institutionId, CancellationToken cancellationToken)
     {
-        var instId = institutionId ?? 1;
+        var instId = institutionId ?? throw new InvalidOperationException("Falta institución.");
 
         switch (role)
         {

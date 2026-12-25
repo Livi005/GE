@@ -1,3 +1,8 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using SchoolManagement.Domain.Common;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -54,7 +59,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+if (Encoding.UTF8.GetByteCount(jwtSettings.Secret ?? "") < 32)
+    throw new InvalidOperationException("Configure JwtSettings__Secret (32 bytes como mínimo).");
+if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection")))
+    throw new InvalidOperationException("Configure ConnectionStrings__DefaultConnection.");
+builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
 
 // ---------- Swagger ----------
 builder.Services.AddEndpointsApiExplorer();
@@ -93,7 +109,7 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin()
+        policy.WithOrigins("http://localhost:5173", "http://localhost:4173")
               .AllowAnyHeader()
               .AllowAnyMethod());
 });
@@ -108,15 +124,57 @@ app.UseExceptionHandling();
 
 if (app.Environment.IsDevelopment())
 {
-    await app.InitializeDatabaseAsync();
     app.UseSwagger();
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/swagger/v1/swagger.json", "SchoolManagement API v1"));
 }
 
-//app.UseHttpsRedirection();
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup") || args.Contains("--migrate"))
+{
+    using var scope = app.Services.CreateScope();
+    var initializer = scope.ServiceProvider.GetRequiredService<ContextInitializer>();
+    await initializer.InitializeAsync();
+    await initializer.SeedRolesAsync();
+}
+if (args.Contains("--bootstrap"))
+{
+    using var scope = app.Services.CreateScope();
+    var initializer = scope.ServiceProvider.GetRequiredService<ContextInitializer>();
+    await initializer.SeedRolesAsync();
+    var username = app.Configuration["Bootstrap:AdminUser"] ?? throw new InvalidOperationException("Falta Bootstrap__AdminUser");
+    var password = app.Configuration["Bootstrap:AdminPassword"] ?? throw new InvalidOperationException("Falta Bootstrap__AdminPassword");
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+    if (await users.FindByNameAsync(username) is not null) throw new InvalidOperationException("El usuario ya existe.");
+    var user = new User { UserName = username };
+    var created = await users.CreateAsync(user, password);
+    if (!created.Succeeded) throw new InvalidOperationException("No se pudo crear el administrador.");
+    var role = await users.AddToRoleAsync(user, Roles.SuperAdmin);
+    if (!role.Succeeded) { await users.DeleteAsync(user); throw new InvalidOperationException("No se pudo asignar el rol."); }
+}
+if (args.Contains("--migrate") || args.Contains("--bootstrap")) return;
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Demo:Enabled"))
+    await app.InitializeDatabaseAsync();
+app.UseRouting();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.Identity?.IsAuthenticated == true && !ctx.User.IsInRole(Roles.SuperAdmin))
+    {
+        var db = ctx.RequestServices.GetRequiredService<Context>();
+        if (db.CurrentTenantId is not int id || !await db.Institutions.AnyAsync(i => i.IdInstitution == id && !i.IsDeleted && i.Status == InstitutionStatus.Active))
+        { ctx.Response.StatusCode = 403; return; }
+        if (ctx.User.IsInRole(Roles.Family) &&
+            !(ctx.Request.Path.Equals("/api/academic/family", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsGet(ctx.Request.Method)) &&
+            !ctx.Request.Path.Equals("/identity/change-password", StringComparison.OrdinalIgnoreCase) &&
+            !ctx.Request.Path.StartsWithSegments("/api/user/preferences", StringComparison.OrdinalIgnoreCase))
+        { ctx.Response.StatusCode = 403; return; }
+    }
+    await next();
+});
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/health", async (Context db) =>
+    await db.Database.CanConnectAsync() ? Results.Ok(new { status = "healthy" }) : Results.StatusCode(503)).AllowAnonymous();
 
 app.Run();

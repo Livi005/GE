@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using SchoolManagement.Domain.Common;
 using SchoolManagement.Infrastructure.Common.GenericInterface;
@@ -24,23 +24,14 @@ public class GenericRepository<TEntity, TId> : IRepository<TEntity, TId>
 
     public async Task<TEntity?> GetByIdAsync(TId id, CancellationToken cancellationToken = default)
     {
-        var entity = await _dbSet.FindAsync(new object?[] { id }, cancellationToken);
-        if (entity is null) return null;
-
-        // Validación de tenant: si la entidad tiene IdInstitution y el usuario no es SuperAdmin,
-        // comprobar que coincide.
-        var prop = typeof(TEntity).GetProperty("IdInstitution");
-        if (prop is not null && prop.PropertyType == typeof(int))
-        {
-            var tenantId = _context.CurrentTenantId;
-            if (tenantId is not null && !_context.IsSuperAdmin)
-            {
-                var value = (int)prop.GetValue(entity)!;
-                if (value != tenantId.Value) return null;
-            }
-        }
-
-        return entity;
+        var key = _context.Model.FindEntityType(typeof(TEntity))?.FindPrimaryKey();
+        if (key is null || key.Properties.Count != 1) return null;
+        var property = key.Properties[0];
+        if (property.ClrType != typeof(TId)) return null;
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var predicate = Expression.Lambda<Func<TEntity, bool>>(
+            Expression.Equal(Expression.Property(parameter, property.Name), Expression.Constant(id, typeof(TId))), parameter);
+        return await QueryWithTenant().FirstOrDefaultAsync(predicate, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TEntity>> ListAsync(CancellationToken cancellationToken = default)
@@ -68,6 +59,7 @@ public class GenericRepository<TEntity, TId> : IRepository<TEntity, TId>
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 10;
+        pageSize = Math.Min(pageSize, 200);
 
         IQueryable<TEntity> query = QueryWithTenant().AsNoTracking();
 

@@ -1,0 +1,22 @@
+import { Link } from 'react-router-dom';
+import { School, Users, CalendarDays, ChartNoAxesCombined, ClipboardList, Monitor, ShieldCheck, Wallet, GraduationCap, CheckCircle2, BookOpen } from 'lucide-react';
+import { PreviewChart } from './DemoPage';
+const features=[
+ { title:'Gestión académica',icon:School,description:'Estudiantes, cursos, asignaturas y calificaciones.',view:'students'},
+ { title:'Docencia',icon:ClipboardList,description:'Asistencia, horarios y seguimiento de estudiantes.',view:'teacher'},
+ { title:'Portal de familia',icon:Users,description:'Consulta del progreso y asistencia de los estudiantes.',view:'family'},
+ { title:'Tareas y planificación',icon:CalendarDays,description:'Actividades, entregas y planificación de clases.',view:'tasks'},
+ { title:'Aulas y recursos',icon:Monitor,description:'Organiza espacios, medios y reservas.',view:'resources'},
+ { title:'Informes académicos',icon:ChartNoAxesCombined,description:'Indicadores académicos para apoyar decisiones.',view:'reports'},
+ { title:'Facturación opcional',icon:Wallet,description:'Registro de cargos y pagos internos, si la institución lo necesita.',view:'billing'}
+];
+export default function PublicPage({previewOnly=false}:{previewOnly?:boolean}){
+ return <div className="lyra-public">
+  <header className="lyra-public-header"><div className="lyra-container lyra-public-nav"><Link to="/" className="lyra-brand"><img src="/assets/flor.png" alt=""/><div><strong>LYRA</strong><small>Gestión escolar</small></div></Link><nav><a href="#funciones" onClick={e=>{e.preventDefault();document.getElementById('funciones')?.scrollIntoView({behavior:'smooth'})}}>Funcionalidades</a><Link to="/demo">Demostración</Link></nav><Link className="lyra-outline" to={previewOnly?'/demo':'/login'}>{previewOnly?'Abrir demo':'Iniciar sesión'}</Link></div></header>
+  <main><section className="lyra-hero"><div className="lyra-container lyra-hero-grid"><div className="lyra-hero-copy"><span className="lyra-eyebrow"><School size={17}/> Gestión integral de instituciones educativas</span><h1>Una escuela.<br/>Todas sus áreas.<br/><span>Una plataforma.</span></h1><p>Conecta al equipo docente, la dirección, las familias y los estudiantes en un espacio de trabajo organizado.</p><div className="lyra-hero-actions"><Link className="lyra-primary" to="/demo">Explorar demostración</Link><a className="lyra-outline" href="#funciones" onClick={e=>{e.preventDefault();document.getElementById('funciones')?.scrollIntoView({behavior:'smooth'})}}>Ver funcionalidades</a></div><div className="lyra-hero-note"><ShieldCheck size={19}/> Demo de solo lectura · Datos ficticios</div></div>
+  <div className="lyra-preview"><div className="lyra-preview-title"><img src="/assets/flor.png" alt=""/><div><strong>LYRA · Panel general</strong><small>Institución de ejemplo</small></div><span className="lyra-pill">Vista previa</span></div><div className="lyra-preview-metrics">{[{title:'Estudiantes',value:'120',icon:Users},{title:'Docentes',value:'12',icon:GraduationCap},{title:'Asistencia',value:'94%',icon:CheckCircle2},{title:'Cursos',value:'6',icon:BookOpen}].map(m=><div key={m.title}><m.icon size={19}/><small>{m.title}</small><strong>{m.value}</strong></div>)}</div><PreviewChart/><Link className="lyra-preview-link" to="/demo">Ver panel completo</Link></div></div></section>
+  <section id="funciones" className="lyra-container lyra-features"><div className="lyra-section-title"><h2>Una plataforma para cada área de la escuela</h2><p>Explora las vistas de ejemplo y conoce cómo se organiza cada módulo.</p></div><div className="lyra-feature-grid">{features.map(f=><Link to={'/demo?view='+f.view} className="lyra-feature" key={f.view}><span className="lyra-feature-icon"><f.icon size={25}/></span><h3>{f.title}</h3><p>{f.description}</p><span className="lyra-feature-link">Ver módulo</span></Link>)}</div></section>
+  <section className="lyra-container lyra-privacy"><div><ShieldCheck size={36}/><div><h2>Conoce LYRA sin exponer información personal</h2><p>La demostración no accede a cuentas, expedientes ni bases de datos reales.</p></div></div><Link to="/demo" className="lyra-primary">Probar LYRA</Link></section></main>
+  <footer className="lyra-container lyra-public-footer"><Link className="lyra-brand" to="/"><img src="/assets/flor.png" alt=""/><strong>LYRA</strong></Link><div>Desarrollado por <strong>Olivia Ibañez Mustelier</strong><small>Licenciada en Ciencias de la Computación</small></div></footer>
+ </div>
+}

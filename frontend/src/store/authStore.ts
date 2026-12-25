@@ -26,6 +26,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     localStorage.setItem('userName', userName);
     localStorage.setItem('isDean', String(isDean));
     if (institutionId) localStorage.setItem('institutionId', String(institutionId));
+    else localStorage.removeItem('institutionId');
     
     set({ token, role, userName, isDean, institutionId });
   },

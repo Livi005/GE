@@ -1,0 +1,42 @@
+name: LYRA validation
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+  docker-smoke:
+    runs-on: ubuntu-latest
+    env:
+      MYSQL_PASSWORD: CI_ONLY_Database_39Jsk
+      MYSQL_ROOT_PASSWORD: CI_ONLY_Root_73Jsk
+      JWT_SECRET: CI_ONLY_JWT_44jsk3jsk3jsk3jsk3jsk3jsk
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose build
+      - run: docker compose up -d --wait db
+      - run: docker compose run --rm api --migrate
+      - run: docker compose up -d
+      - run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/backend/health; then break; fi
+            sleep 3
+          done
+          curl -fsS http://localhost:8080/backend/health
+          curl -fsS http://localhost:8080/demo | grep -q '<div id="root"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/backend/api/academic/family)" = 401
+      - if: always()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v

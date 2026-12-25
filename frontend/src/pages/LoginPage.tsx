@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 import { LogIn, User, Lock, Eye, EyeOff, Users, BarChart3 } from 'lucide-react';
@@ -26,7 +26,7 @@ export default function LoginPage() {
         password: password 
       });
       
-      const { token, role, userName: resUserName, isDean, institutionId, theme: resTheme } = response.data;
+      const { token, role, userName: resUserName, isDean, institutionId } = response.data;
       
       if (token && role) {
         // Guardamos el theme que viene del backend (o 'light' por defecto)
@@ -34,6 +34,8 @@ export default function LoginPage() {
         
         if (role === 'SuperAdmin') {
           navigate('/superadmin');
+        } else if (role === 'Family') {
+          navigate('/family');
         } else {
           navigate('/dashboard');
         }
@@ -55,6 +57,7 @@ export default function LoginPage() {
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'dark' : ''} bg-slate-50 dark:bg-slate-950 transition-colors duration-300`}>
+      <Link to="/" className="absolute top-4 right-4 z-50 text-purple-700 dark:text-purple-300 bg-white dark:bg-slate-800 px-4 py-2 rounded-xl font-bold">Volver a LYRA</Link>
       {/* Panel Izquierdo - Branding */}
       <div 
         className="hidden lg:flex w-1/2 relative p-12 flex-col justify-between overflow-hidden bg-cover bg-center"

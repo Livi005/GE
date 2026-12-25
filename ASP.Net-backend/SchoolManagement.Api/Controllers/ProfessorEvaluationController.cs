@@ -18,7 +18,10 @@ public class ProfessorEvaluationController : ControllerBase
     [HttpPost("evaluate-professor")]
     [Authorize(Roles = $"{Roles.Student},{Roles.SuperAdmin}")]
     public async Task<IActionResult> Evaluate([FromBody] ProfessorEvaluationDto dto, CancellationToken ct)
-        => this.ToActionResult(await _service.CreateAsync(dto, ct), created: true);
+        {
+        if (User.IsInRole(Roles.Student) && !string.Equals(User.Identity?.Name, dto.StudentUserName, StringComparison.OrdinalIgnoreCase)) return Forbid();
+        return this.ToActionResult(await _service.CreateAsync(dto, ct), created: true);
+    }
 
     [HttpGet("evaluations/{professorId:int}")]
     [Authorize(Roles = $"{Roles.SuperAdmin},{Roles.Director},{Roles.Professor}")]

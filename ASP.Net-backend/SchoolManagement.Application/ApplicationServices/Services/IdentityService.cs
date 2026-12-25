@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SchoolManagement.Application.ApplicationServices.IServices;
@@ -10,6 +10,7 @@ using SchoolManagement.Domain.Common;
 using SchoolManagement.Domain.Entities;
 using SchoolManagement.Infrastructure.Common.GenericInterface;
 using SchoolManagement.Infrastructure.Identity;
+using SchoolManagement.Infrastructure;
 
 namespace SchoolManagement.Application.ApplicationServices.Services;
 
@@ -19,6 +20,7 @@ public class IdentityService : IIdentityService
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly Context _context;
     private readonly ILogger<IdentityService> _logger;
 
     public IdentityService(
@@ -26,13 +28,14 @@ public class IdentityService : IIdentityService
         IJwtTokenGenerator jwtTokenGenerator,
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        ILogger<IdentityService> logger)
+        ILogger<IdentityService> logger, Context context)
     {
         _identityManager = identityManager;
         _jwtTokenGenerator = jwtTokenGenerator;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _logger = logger;
+        _context = context;
     }
 
     public async Task<(string Token, string UserId)> CreateUserAsync(
@@ -118,6 +121,15 @@ public class IdentityService : IIdentityService
                 if (yh is not null) institutionId = yh.IdInstitution;
             }
 
+            if (role == Roles.Family)
+            {
+                var institutions = await _context.FamilyLinks.Where(x => x.FamilyUserId == user.Id)
+                    .Select(x => x.IdInstitution).Distinct().Take(2).ToListAsync(cancellationToken);
+                if (institutions.Count == 1) institutionId = institutions[0];
+            }
+            if (role != Roles.SuperAdmin && (!institutionId.HasValue ||
+                !await _context.Institutions.AnyAsync(i => i.IdInstitution == institutionId && i.Status == InstitutionStatus.Active, cancellationToken)))
+                return (false, string.Empty, string.Empty, string.Empty, false, null, "light");
             var token = _jwtTokenGenerator.GenerateToken(user, role, isDean, institutionId);
             return (true, token, role, user.UserName ?? string.Empty, isDean, institutionId, theme);
         }

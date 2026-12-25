@@ -1,4 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import PublicPage from './pages/PublicPage';
+import DemoPage from './pages/DemoPage';
+import AcademicModulesPage from './pages/AcademicModulesPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import AppLayout from './layouts/AppLayout';
@@ -28,9 +31,11 @@ import ReservePage from './pages/ReservePage'; // Ruta de Reservas
 // CORRECCIÓN AQUÍ: Ruta relativa "./store/authStore" en lugar de "../store/authStore"
 import { useAuthStore } from './store/authStore';
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const token = useAuthStore((state) => state.token);
+function ProtectedRoute({ children, roles }: { children: React.ReactNode; roles?: string[] }) {
+  const { token, role } = useAuthStore();
   if (!token) return <Navigate to="/login" replace />;
+  if (roles && !roles.includes(role || '')) return <Navigate to={role === 'Family' ? '/family' : role === 'SuperAdmin' ? '/superadmin' : '/dashboard'} replace />;
+  if (role === 'Family' && !roles?.includes('Family')) return <Navigate to='/family' replace />;
   return <>{children}</>;
 }
 
@@ -40,40 +45,45 @@ function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         
-        <Route path="/" element={<ProtectedRoute><AppLayout><Navigate to="/dashboard" replace /></AppLayout></ProtectedRoute>} />
+        <Route path="/" element={<PublicPage />} />
+        <Route path="/demo" element={<DemoPage />} />
         
         {/* SUPERADMIN */}
-        <Route path="/superadmin" element={<ProtectedRoute><AppLayout><SuperAdminDashboardPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/institutions" element={<ProtectedRoute><AppLayout><InstitutionsPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/audit" element={<ProtectedRoute><AppLayout><AuditPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/user-management" element={<ProtectedRoute><AppLayout><UserManagementPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/superadmin" element={<ProtectedRoute roles={["SuperAdmin"]}><AppLayout><SuperAdminDashboardPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/institutions" element={<ProtectedRoute roles={["SuperAdmin"]}><AppLayout><InstitutionsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/audit" element={<ProtectedRoute roles={["SuperAdmin"]}><AppLayout><AuditPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/user-management" element={<ProtectedRoute roles={["SuperAdmin"]}><AppLayout><UserManagementPage /></AppLayout></ProtectedRoute>} />
 
         {/* COMPARTIDO */}
-        <Route path="/dashboard" element={<ProtectedRoute><AppLayout><DashboardPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/students" element={<ProtectedRoute><AppLayout><StudentsPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/students/create" element={<ProtectedRoute><AppLayout><CreateStudentWizard /></AppLayout></ProtectedRoute>} />
-        <Route path="/professors" element={<ProtectedRoute><AppLayout><ProfessorsPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/courses" element={<ProtectedRoute><AppLayout><CoursesPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/subjects" element={<ProtectedRoute><AppLayout><SubjectsPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/rooms" element={<ProtectedRoute><AppLayout><ClassRoomsPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/means" element={<ProtectedRoute><AppLayout><MeansPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/grades" element={<ProtectedRoute><AppLayout><MyGradesPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/attendance" element={<ProtectedRoute><AppLayout><AttendancePage /></AppLayout></ProtectedRoute>} />
-        <Route path="/settings" element={<ProtectedRoute><AppLayout><SettingsPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/explorer" element={<ProtectedRoute><AppLayout><ExplorerPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/notifications" element={<ProtectedRoute><AppLayout><NotificationsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute roles={["Director", "Maintenance", "Secretary", "Professor", "Student", "YearHead"]}><AppLayout><DashboardPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/students" element={<ProtectedRoute roles={["Director", "Secretary", "Professor"]}><AppLayout><StudentsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/students/create" element={<ProtectedRoute roles={["Secretary", "Director"]}><AppLayout><CreateStudentWizard /></AppLayout></ProtectedRoute>} />
+        <Route path="/professors" element={<ProtectedRoute roles={["Director", "Secretary"]}><AppLayout><ProfessorsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/courses" element={<ProtectedRoute roles={["Director", "Secretary", "YearHead"]}><AppLayout><CoursesPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/subjects" element={<ProtectedRoute roles={["Director", "Secretary", "YearHead"]}><AppLayout><SubjectsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/rooms" element={<ProtectedRoute roles={["Director", "Maintenance"]}><AppLayout><ClassRoomsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/means" element={<ProtectedRoute roles={["Director", "Maintenance"]}><AppLayout><MeansPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/grades" element={<ProtectedRoute roles={["Professor"]}><AppLayout><MyGradesPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/attendance" element={<ProtectedRoute roles={["Professor"]}><AppLayout><AttendancePage /></AppLayout></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute roles={["SuperAdmin", "Director", "Secretary", "Professor", "Student", "YearHead", "Maintenance", "Family"]}><AppLayout><SettingsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/explorer" element={<ProtectedRoute roles={["Director", "Secretary"]}><AppLayout><ExplorerPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/notifications" element={<ProtectedRoute roles={["SuperAdmin", "Director", "Secretary", "Professor", "Student", "YearHead", "Maintenance"]}><AppLayout><NotificationsPage /></AppLayout></ProtectedRoute>} />
 
         {/* ESTUDIANTE */}
-        <Route path="/my-grades" element={<ProtectedRoute><AppLayout><StudentGradesPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/my-schedule" element={<ProtectedRoute><AppLayout><StudentSchedulePage /></AppLayout></ProtectedRoute>} />
-        <Route path="/my-professors" element={<ProtectedRoute><AppLayout><StudentProfessorsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/my-grades" element={<ProtectedRoute roles={["Student"]}><AppLayout><StudentGradesPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/my-schedule" element={<ProtectedRoute roles={["Student"]}><AppLayout><StudentSchedulePage /></AppLayout></ProtectedRoute>} />
+        <Route path="/my-professors" element={<ProtectedRoute roles={["Student"]}><AppLayout><StudentProfessorsPage /></AppLayout></ProtectedRoute>} />
 
         {/* PROFESOR Y DECANO */}
-        <Route path="/prof-schedule" element={<ProtectedRoute><AppLayout><ProfessorSchedulePage /></AppLayout></ProtectedRoute>} /> 
-        <Route path="/faculty-reports" element={<ProtectedRoute><AppLayout><FacultyReportsPage /></AppLayout></ProtectedRoute>} />
-        <Route path="/reserve" element={<ProtectedRoute><AppLayout><ReservePage /></AppLayout></ProtectedRoute>} />
+        <Route path="/prof-schedule" element={<ProtectedRoute roles={["Professor"]}><AppLayout><ProfessorSchedulePage /></AppLayout></ProtectedRoute>} /> 
+        <Route path="/faculty-reports" element={<ProtectedRoute roles={["Director", "YearHead", "Secretary"]}><AppLayout><FacultyReportsPage /></AppLayout></ProtectedRoute>} />
+        <Route path="/reserve" element={<ProtectedRoute roles={["Professor"]}><AppLayout><ReservePage /></AppLayout></ProtectedRoute>} />
         
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/family" element={<ProtectedRoute roles={["Family", "Director", "Secretary"]}><AppLayout><AcademicModulesPage mode="family" /></AppLayout></ProtectedRoute>} />
+        <Route path="/tasks" element={<ProtectedRoute roles={["Professor", "Student", "Director", "YearHead"]}><AppLayout><AcademicModulesPage mode="tasks" /></AppLayout></ProtectedRoute>} />
+        <Route path="/reports" element={<ProtectedRoute roles={["Director", "Secretary", "YearHead"]}><AppLayout><AcademicModulesPage mode="reports" /></AppLayout></ProtectedRoute>} />
+        <Route path="/billing" element={<ProtectedRoute roles={["Director", "Secretary"]}><AppLayout><AcademicModulesPage mode="billing" /></AppLayout></ProtectedRoute>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

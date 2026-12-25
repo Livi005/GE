@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Apuntamos al Backend en localhost según el informe
 export const apiClient = axios.create({
-  baseURL: 'http://localhost:5164',
+  baseURL: '/backend',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -22,7 +22,7 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.url?.includes('/identity/login')) {
       localStorage.removeItem('token');
       localStorage.removeItem('role');
       localStorage.removeItem('userName');

@@ -1,4 +1,6 @@
 using System.Threading.RateLimiting;
+using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -159,7 +161,18 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.Use(async (ctx, next) =>
 {
-    if (ctx.User.Identity?.IsAuthenticated == true && !ctx.User.IsInRole(Roles.SuperAdmin))
+    if (ctx.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is null && ctx.User.Identity?.IsAuthenticated == true)
+    {
+        var manager = ctx.RequestServices.GetRequiredService<UserManager<User>>();
+        var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var user = string.IsNullOrEmpty(userId) ? null : await manager.FindByIdAsync(userId);
+        var claimedRole = ctx.User.FindFirstValue(ClaimTypes.Role) ?? ctx.User.FindFirstValue("role");
+        if (user is null || await manager.IsLockedOutAsync(user) ||
+            string.IsNullOrEmpty(claimedRole) || !await manager.IsInRoleAsync(user, claimedRole) ||
+            ctx.User.FindFirstValue("securityStamp") != Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.SecurityStamp ?? string.Empty))))
+        { ctx.Response.StatusCode = 401; return; }
+    }
+    if (ctx.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is null && ctx.User.Identity?.IsAuthenticated == true && !ctx.User.IsInRole(Roles.SuperAdmin))
     {
         var db = ctx.RequestServices.GetRequiredService<Context>();
         if (db.CurrentTenantId is not int id || !await db.Institutions.AnyAsync(i => i.IdInstitution == id && !i.IsDeleted && i.Status == InstitutionStatus.Active))

@@ -33,6 +33,12 @@ public class SuperAdminController : ControllerBase
     public async Task<IActionResult> UpdateUser(string id, [FromBody] UpdateUserGlobalDto dto, CancellationToken ct)
         => this.ToActionResult(await _service.UpdateUserAsync(id, dto, ct));
 
+    public record UserStatusRequest(bool IsActive);
+
+    [HttpPut("users/{id}/status")]
+    public async Task<IActionResult> SetActive(string id, [FromBody] UserStatusRequest dto, CancellationToken ct)
+        => this.ToActionResult(await _service.SetActiveAsync(id, dto.IsActive, ct));
+
     [HttpDelete("users/{id}")]
     public async Task<IActionResult> DeleteUser(string id, CancellationToken ct)
         => this.ToActionResult(await _service.DeleteUserAsync(id, ct));

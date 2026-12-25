@@ -87,7 +87,8 @@ public class AcademicModulesController(Context db, UserManager<User> users) : Co
         if(Is(Roles.Professor))query=query.Where(t=>t.Professor.UserId==UserId);
         if(Is(Roles.Student))query=query.Where(t=>t.Kind=="Assignment" && db.StudentSubjects.Any(s=>s.IdSub==t.SubjectId && s.Student.IdInstitution==Tenant && s.Student.UserId==UserId && s.Student.IsActive && !s.Student.IsDeleted));
         return Ok(await query.OrderBy(t=>t.DueDate).Select(t=>new{t.Id,t.Title,t.Description,t.Kind,t.DueDate,subject=t.Subject.NameSub,
-          submitted=db.TaskSubmissions.Any(s=>s.TaskId==t.Id && s.IdInstitution==Tenant && s.Student.UserId==UserId)}).ToListAsync(ct));
+          submitted=db.TaskSubmissions.Any(s=>s.TaskId==t.Id && s.IdInstitution==Tenant && s.Student.UserId==UserId && s.Student.IdInstitution==Tenant),
+          feedback=db.TaskSubmissions.Where(s=>s.TaskId==t.Id && s.IdInstitution==Tenant && s.Student.UserId==UserId && s.Student.IdInstitution==Tenant).Select(s=>s.Feedback).FirstOrDefault()}).ToListAsync(ct));
     }
     public record TaskRequest(int SubjectId,[Required,StringLength(160)]string Title,[Required,StringLength(4000)]string Description,string Kind,DateTime DueDate);
     [HttpPost("tasks")]
@@ -98,6 +99,18 @@ public class AcademicModulesController(Context db, UserManager<User> users) : Co
         if(prof is null || !await db.ProfessorSubjects.AnyAsync(p=>p.IdProf==prof.IdProf && p.IdSub==r.SubjectId && p.Subject.IdInstitution==Tenant && !p.Subject.IsDeleted,ct))return Forbid();
         if(r.DueDate==default || string.IsNullOrWhiteSpace(r.Title) || string.IsNullOrWhiteSpace(r.Description))return BadRequest();
         db.AcademicTasks.Add(new AcademicTask{IdInstitution=Tenant,ProfessorId=prof.IdProf,SubjectId=r.SubjectId,Title=r.Title.Trim(),Description=r.Description.Trim(),Kind=r.Kind,DueDate=r.DueDate});
+        await db.SaveChangesAsync(ct);return Ok();
+    }
+    public record TaskEditRequest([Required,StringLength(160)]string Title,[Required,StringLength(4000)]string Description,DateTime DueDate);
+    [HttpPut("tasks/{id:int}")]
+    [Authorize(Roles="Professor")]
+    public async Task<IActionResult> UpdateTask(int id,TaskEditRequest r,CancellationToken ct){
+        if(!Valid)return Forbid();
+        var task=await Tasks.FirstOrDefaultAsync(t=>t.Id==id && t.Professor.UserId==UserId,ct);
+        if(task is null)return NotFound();
+        if(r.DueDate==default || string.IsNullOrWhiteSpace(r.Title) || string.IsNullOrWhiteSpace(r.Description))return BadRequest();
+        if(await db.TaskSubmissions.AnyAsync(s=>s.TaskId==id,ct))return Conflict(new{message="No puedes modificar una tarea con entregas."});
+        task.Title=r.Title.Trim();task.Description=r.Description.Trim();task.DueDate=r.DueDate;
         await db.SaveChangesAsync(ct);return Ok();
     }
     [HttpDelete("tasks/{id:int}")]
@@ -111,7 +124,7 @@ public class AcademicModulesController(Context db, UserManager<User> users) : Co
     [HttpPost("tasks/{id:int}/submit")]
     [Authorize(Roles="Student")]
     public async Task<IActionResult> Submit(int id,SubmissionRequest r,CancellationToken ct){
-        if(!Valid)return Forbid();var task=await Tasks.FirstOrDefaultAsync(t=>t.Id==id&&t.Kind=="Assignment",ct);
+        if(!Valid)return Forbid();if(string.IsNullOrWhiteSpace(r.Content))return BadRequest();var task=await Tasks.FirstOrDefaultAsync(t=>t.Id==id&&t.Kind=="Assignment",ct);
         var student=await Students.FirstOrDefaultAsync(s=>s.UserId==UserId,ct);
         if(task is null || student is null || !await db.StudentSubjects.AnyAsync(s=>s.IdStud==student.IdStud && s.IdSub==task.SubjectId,ct))return NotFound();
         if(task.DueDate.Date<DateTime.UtcNow.Date)return Conflict(new{message="El plazo de entrega terminó."});
@@ -131,7 +144,7 @@ public class AcademicModulesController(Context db, UserManager<User> users) : Co
     [Authorize(Roles="Professor")]
     public async Task<IActionResult> Feedback(int id,FeedbackRequest r,CancellationToken ct){
         if(!Valid)return Forbid();var item=await db.TaskSubmissions.FirstOrDefaultAsync(s=>s.Id==id && s.IdInstitution==Tenant && s.Task.IdInstitution==Tenant && s.Task.Professor.UserId==UserId,ct);
-        if(item is null)return NotFound();item.Feedback=r.Feedback.Trim();await db.SaveChangesAsync(ct);return Ok();
+        if(item is null)return NotFound();if(string.IsNullOrWhiteSpace(r.Feedback))return BadRequest();item.Feedback=r.Feedback.Trim();await db.SaveChangesAsync(ct);return Ok();
     }
     [HttpGet("reports")]
     [Authorize(Roles="Director,Secretary,YearHead")]
@@ -168,8 +181,32 @@ public class AcademicModulesController(Context db, UserManager<User> users) : Co
         if(!Valid)return Forbid();var config=await db.BillingSettings.FindAsync([Tenant],ct);
         if(config?.Enabled!=true)return Conflict(new{message="Facturación desactivada."});
         if(!await Students.AnyAsync(s=>s.IdStud==r.StudentId,ct))return NotFound();
-        if(r.DueDate==default || decimal.Round(r.Amount,2)!=r.Amount)return BadRequest();
+        if(r.DueDate==default || string.IsNullOrWhiteSpace(r.Concept) || decimal.Round(r.Amount,2)!=r.Amount)return BadRequest();
         db.SchoolInvoices.Add(new SchoolInvoice{IdInstitution=Tenant,StudentId=r.StudentId,Concept=r.Concept.Trim(),Amount=r.Amount,Currency=config.Currency,DueDate=r.DueDate});await db.SaveChangesAsync(ct);return Ok();
+    }
+    public record InvoiceEditRequest([Required,StringLength(200)]string Concept,[Range(typeof(decimal),"0.01","99999999")]decimal Amount,DateTime DueDate);
+    [HttpPut("billing/invoices/{id:int}")]
+    [Authorize(Roles="Director,Secretary")]
+    public async Task<IActionResult> UpdateInvoice(int id,InvoiceEditRequest r,CancellationToken ct){
+        if(!Valid)return Forbid();
+        if((await db.BillingSettings.FindAsync([Tenant],ct))?.Enabled!=true)return Conflict();
+        var i=await db.SchoolInvoices.FirstOrDefaultAsync(x=>x.Id==id&&x.IdInstitution==Tenant&&x.Student.IdInstitution==Tenant,ct);
+        if(i is null)return NotFound();if(i.Paid!=0)return Conflict(new{message="El cargo tiene pagos registrados."});
+        if(r.DueDate==default || string.IsNullOrWhiteSpace(r.Concept) || decimal.Round(r.Amount,2)!=r.Amount)return BadRequest();
+        i.Concept=r.Concept.Trim();i.Amount=r.Amount;i.DueDate=r.DueDate;
+        try{await db.SaveChangesAsync(ct);}catch(DbUpdateConcurrencyException){return Conflict(new{message="El cargo cambió. Actualiza e intenta de nuevo."});}
+        return Ok();
+    }
+    [HttpDelete("billing/invoices/{id:int}")]
+    [Authorize(Roles="Director,Secretary")]
+    public async Task<IActionResult> DeleteInvoice(int id,CancellationToken ct){
+        if(!Valid)return Forbid();
+        if((await db.BillingSettings.FindAsync([Tenant],ct))?.Enabled!=true)return Conflict();
+        var i=await db.SchoolInvoices.FirstOrDefaultAsync(x=>x.Id==id&&x.IdInstitution==Tenant&&x.Student.IdInstitution==Tenant,ct);
+        if(i is null)return NotFound();if(i.Paid!=0 || await db.SchoolPayments.AnyAsync(p=>p.InvoiceId==id,ct))return Conflict(new{message="No puedes eliminar un cargo con pagos."});
+        db.SchoolInvoices.Remove(i);
+        try{await db.SaveChangesAsync(ct);}catch(DbUpdateConcurrencyException){return Conflict(new{message="El cargo cambió. Actualiza e intenta de nuevo."});}
+        return NoContent();
     }
     public record PaymentRequest([Range(typeof(decimal),"0.01","99999999")]decimal Amount);
     [HttpPost("billing/invoices/{id:int}/payment")]

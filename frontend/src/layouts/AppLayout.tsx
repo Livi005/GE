@@ -1,16 +1,18 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { 
   Home, Users, GraduationCap, BookOpen, CalendarDays, Settings, LogOut, Bell, Search, FileText, Library, Compass,
-  ShieldCheck, Building2, ScrollText, UserCog, School, Monitor, Calendar, Building
+  Menu, X, ShieldCheck, Building2, ScrollText, UserCog, School, Monitor, Calendar, Building
 } from 'lucide-react';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  const { role, logout, theme, isDean } = useAuthStore();
+  const { role, logout, theme } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const isDark = theme === 'dark';
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => setMenuOpen(false), [location.pathname]);
 
   useEffect(() => {
     // Fuerza la clase dark en el html para Tailwind
@@ -29,7 +31,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     'Secretary': 'Secretaría',
     'Professor': 'Docente',
     'Student': 'Estudiante',
-    'YearHead': 'Jefe de Año'
+    'YearHead': 'Jefe de Año', 'Family': 'Familia'
   };
 
   const menuItems = [
@@ -81,15 +83,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     { name: 'Mi Horario', path: '/my-schedule', icon: Calendar, roles: ['Student'] },
     { name: 'Mis Profesores', path: '/my-professors', icon: GraduationCap, roles: ['Student'] },
 
+    { name: 'Familias', path: '/family', icon: Users, roles: ['Family', 'Director', 'Secretary'] },
+    { name: 'Tareas y planificación', path: '/tasks', icon: BookOpen, roles: ['Professor', 'Student', 'Director', 'YearHead'] },
+    { name: 'Informes académicos', path: '/reports', icon: FileText, roles: ['Director', 'Secretary', 'YearHead'] },
+    { name: 'Facturación', path: '/billing', icon: FileText, roles: ['Director', 'Secretary'] },
     // COMPARTIDO
-    { name: 'Configuración', path: '/settings', icon: Settings, roles: ['SuperAdmin', 'Director', 'Maintenance', 'Secretary', 'Professor', 'Student', 'YearHead'] },
+    { name: 'Configuración', path: '/settings', icon: Settings, roles: ['SuperAdmin', 'Director', 'Maintenance', 'Secretary', 'Professor', 'Student', 'YearHead', 'Family'] },
   ];
 
-  let allowedMenu = menuItems.filter(item => item.roles.includes(role || ''));
+  const allowedMenu = menuItems.filter(item => item.roles.includes(role || ''));
 
-  if (role === 'Professor' && isDean) {
-    allowedMenu.push({ name: 'Reportes de Facultad', path: '/faculty-reports', icon: FileText, roles: ['Professor'] });
-  }
+
   
   return (
     <div 
@@ -99,7 +103,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     >
       <div className="absolute inset-0 bg-white/20 dark:bg-slate-900/40 backdrop-blur-[1px] transition-colors duration-300"></div>
 
-      <aside className="w-64 bg-white/60 dark:bg-slate-900/50 backdrop-blur-2xl border-r border-white/60 dark:border-white/10 shadow-[4px_0_24px_rgba(0,0,0,0.02)] flex flex-col hidden md:flex z-20 transition-colors duration-300">
+      {menuOpen && <button aria-label="Cerrar menú" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMenuOpen(false)} />}
+      <aside className={`w-64 bg-white/60 dark:bg-slate-900/50 backdrop-blur-2xl border-r border-white/60 dark:border-white/10 shadow-[4px_0_24px_rgba(0,0,0,0.02)] flex flex-col ${menuOpen ? "flex fixed inset-y-0 left-0 z-40" : "hidden"} md:relative md:flex md:z-20 transition-colors duration-300`}>
         <div className="h-28 flex items-center px-6 gap-4">
           <img src="/assets/flor.png" alt="Logo" className="w-16 h-16 object-contain drop-shadow-md" />
           <span className="text-3xl font-display font-bold text-slate-900 dark:text-white tracking-tight">LYRA</span>
@@ -124,17 +129,18 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden z-10">
-        <header className="h-20 bg-white/50 dark:bg-slate-900/30 backdrop-blur-xl border-b border-white/60 dark:border-white/10 flex items-center justify-between px-8 transition-colors duration-300">
+      <div className="min-w-0 flex-1 flex flex-col h-screen overflow-hidden z-10">
+        <header className="h-20 bg-white/50 dark:bg-slate-900/30 backdrop-blur-xl border-b border-white/60 dark:border-white/10 flex items-center justify-between px-4 md:px-8 transition-colors duration-300">
+          <button className="md:hidden p-2 rounded-xl bg-white/80 dark:bg-slate-700" aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button>
           <div className="relative w-96 hidden md:block">
             <Search className="absolute left-4 top-3 text-slate-500" size={18} />
             <input type="text" placeholder="Buscar..." className="w-full bg-white/80 dark:bg-white/5 border border-white/80 dark:border-white/10 rounded-full pl-11 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50 text-slate-900 dark:text-white placeholder-slate-500 font-medium shadow-sm" />
           </div>
           <div className="flex items-center gap-6 ml-auto">
-            <Link to="/notifications" className="relative p-2 text-slate-600 dark:text-slate-300 hover:text-purple-700 dark:hover:text-white transition-colors">
+            {role !== "Family" && <Link to="/notifications" className="relative p-2 text-slate-600 dark:text-slate-300 hover:text-purple-700 dark:hover:text-white transition-colors">
               <Bell size={22} />
               <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-pink-500 rounded-full border-2 border-white dark:border-slate-900"></span>
-            </Link>
+            </Link>}
             <div className="flex items-center gap-3 border-l border-white/60 dark:border-white/10 pl-6">
               <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-pink-600 rounded-full flex items-center justify-center text-white font-bold shadow-md">{role?.charAt(0)}</div>
               <div className="hidden md:block"><p className="text-sm font-bold text-slate-900 dark:text-white">{roleDisplayNames[role || ''] || role}</p></div>
@@ -142,7 +148,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-8 relative">
+        <main className="flex-1 overflow-y-auto p-4 md:p-8 relative">
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
       </div>

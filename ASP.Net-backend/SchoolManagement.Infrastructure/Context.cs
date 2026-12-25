@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +37,19 @@ public class Context : IdentityDbContext<User>
         if (tenantId is null || IsSuperAdmin)
             return set;
 
+        var id = tenantId.Value;
+        if (typeof(T) == typeof(StudentSubject)) return (IQueryable<T>)(object)Set<StudentSubject>().Where(x => x.Student.IdInstitution == id && x.Subject.IdInstitution == id);
+        if (typeof(T) == typeof(ProfessorStudentSubject)) return (IQueryable<T>)(object)Set<ProfessorStudentSubject>().Where(x => x.Professor.IdInstitution == id && x.StudentSubject.Student.IdInstitution == id && x.StudentSubject.Subject.IdInstitution == id);
+        if (typeof(T) == typeof(ProfessorSubject)) return (IQueryable<T>)(object)Set<ProfessorSubject>().Where(x => x.Professor.IdInstitution == id && x.Subject.IdInstitution == id);
+        if (typeof(T) == typeof(ProfessorClassRoom)) return (IQueryable<T>)(object)Set<ProfessorClassRoom>().Where(x => x.Professor.IdInstitution == id && x.ClassRoom.IdInstitution == id);
+        if (typeof(T) == typeof(ProfStudSubCourse)) return (IQueryable<T>)(object)Set<ProfStudSubCourse>().Where(x => x.Professor.IdInstitution == id && x.Student.IdInstitution == id && x.Subject.IdInstitution == id && x.Course.IdInstitution == id);
+        if (typeof(T) == typeof(SecretaryProfessorStudentSubject)) return (IQueryable<T>)(object)Set<SecretaryProfessorStudentSubject>().Where(x => x.Secretary.IdInstitution == id && x.Evaluation.Professor.IdInstitution == id && x.Evaluation.StudentSubject.Student.IdInstitution == id && x.Evaluation.StudentSubject.Subject.IdInstitution == id);
+        if (typeof(T) == typeof(ClassRoomRestriction)) return (IQueryable<T>)(object)Set<ClassRoomRestriction>().Where(x => x.ClassRoom.IdInstitution == id && x.Restriction.IdInstitution == id);
+        if (typeof(T) == typeof(ClassRoomTechMean)) return (IQueryable<T>)(object)Set<ClassRoomTechMean>().Where(x => x.ClassRoom.IdInstitution == id && x.TechnologicalMeans.IdInstitution == id);
+        if (typeof(T) == typeof(SubjectAuxMean)) return (IQueryable<T>)(object)Set<SubjectAuxMean>().Where(x => x.Subject.IdInstitution == id && x.AuxMean.IdInstitution == id);
+        if (typeof(T) == typeof(Attendance)) return (IQueryable<T>)(object)Set<Attendance>().Where(x => x.Student.IdInstitution == id && x.Subject.IdInstitution == id);
+        if (typeof(T) == typeof(Schedule)) return (IQueryable<T>)(object)Set<Schedule>().Where(x => x.Professor.IdInstitution == id && x.Subject.IdInstitution == id && x.ClassRoom.IdInstitution == id);
+        if (typeof(T) == typeof(Reservation)) return (IQueryable<T>)(object)Set<Reservation>().Where(x => x.Professor.IdInstitution == id && x.Subject.IdInstitution == id && x.ClassRoom.IdInstitution == id);
         var prop = typeof(T).GetProperty("IdInstitution", BindingFlags.Public | BindingFlags.Instance);
         if (prop is null || prop.PropertyType != typeof(int))
             return set;
@@ -53,6 +66,13 @@ public class Context : IdentityDbContext<User>
     // -------------------------------------------------------------
     // DbSets
     // -------------------------------------------------------------
+    public DbSet<FamilyLink> FamilyLinks => Set<FamilyLink>();
+    public DbSet<AcademicTask> AcademicTasks => Set<AcademicTask>();
+    public DbSet<TaskSubmission> TaskSubmissions => Set<TaskSubmission>();
+    public DbSet<BillingSettings> BillingSettings => Set<BillingSettings>();
+    public DbSet<SchoolInvoice> SchoolInvoices => Set<SchoolInvoice>();
+    public DbSet<SchoolPayment> SchoolPayments => Set<SchoolPayment>();
+
     public DbSet<Institution> Institutions => Set<Institution>();
 
     public DbSet<Administrator> Administrators => Set<Administrator>();
@@ -105,6 +125,51 @@ public class Context : IdentityDbContext<User>
         ConfigureTenantRelations(modelBuilder);
         ConfigureNewEntities(modelBuilder);
         ConfigureExistingEntities(modelBuilder);
+        ConfigureAcademicModules(modelBuilder);
+    }
+
+    private static void ConfigureAcademicModules(ModelBuilder b)
+    {
+        b.Entity<FamilyLink>(e => {
+            e.Property(x => x.FamilyUserId).HasMaxLength(255).IsRequired();
+            e.HasIndex(x => new { x.FamilyUserId, x.StudentId }).IsUnique();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.FamilyUserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<AcademicTask>(e => {
+            e.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.IdInstitution, x.SubjectId, x.DueDate });
+            e.HasOne(x => x.Professor).WithMany().HasForeignKey(x => x.ProfessorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<TaskSubmission>(e => {
+            e.Property(x => x.Content).HasMaxLength(8000).IsRequired();
+            e.Property(x => x.Feedback).HasMaxLength(2000);
+            e.HasIndex(x => new { x.TaskId, x.StudentId }).IsUnique();
+            e.HasOne(x => x.Task).WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<BillingSettings>(e => {
+            e.HasKey(x => x.IdInstitution);
+            e.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+        });
+        b.Entity<SchoolInvoice>(e => {
+            e.Property(x => x.Amount).HasPrecision(14,2);
+            e.Property(x => x.Paid).HasPrecision(14,2).IsConcurrencyToken();
+            e.Property(x => x.Concept).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            e.HasIndex(x => new { x.IdInstitution, x.StudentId, x.DueDate });
+            e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<SchoolPayment>(e => {
+            e.Property(x => x.Amount).HasPrecision(14,2);
+            e.Property(x => x.RecordedBy).HasMaxLength(255).IsRequired();
+            e.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        });
+        foreach (var type in new[] { typeof(FamilyLink), typeof(AcademicTask), typeof(TaskSubmission), typeof(BillingSettings), typeof(SchoolInvoice), typeof(SchoolPayment) })
+            b.Entity(type).HasOne(typeof(Institution)).WithMany().HasForeignKey("IdInstitution").OnDelete(DeleteBehavior.Restrict);
     }
 
     // -------------------------------------------------------------
@@ -129,14 +194,18 @@ public class Context : IdentityDbContext<User>
 
         foreach (var entry in ChangeTracker.Entries())
         {
-            if (entry.State != EntityState.Added) continue;
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
 
             var prop = entry.Entity.GetType().GetProperty("IdInstitution", BindingFlags.Public | BindingFlags.Instance);
             if (prop is null || prop.PropertyType != typeof(int)) continue;
 
             var current = (int)(prop.GetValue(entry.Entity) ?? 0);
-            if (current == 0)
+            if (current == 0 && entry.State == EntityState.Added)
                 prop.SetValue(entry.Entity, tenantId.Value);
+            else if (current != tenantId.Value)
+                throw new UnauthorizedAccessException("La entidad no pertenece a la institución.");
+            if (entry.State == EntityState.Modified && (int)entry.Property("IdInstitution").OriginalValue! != tenantId.Value)
+                throw new UnauthorizedAccessException("No se permite cambiar la institución.");
         }
     }
 

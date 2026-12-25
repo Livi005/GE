@@ -24,6 +24,7 @@ public static class Roles
 
     /// <summary>Estudiante. Consulta notas, horario, profesores. Evalúa docentes.</summary>
     public const string Student = "Student";
+    public const string Family = "Family";
 
     /// <summary>Jefe de Año. Plan de estudios y horarios del año.</summary>
     public const string YearHead = "YearHead";
@@ -31,6 +32,6 @@ public static class Roles
     /// <summary>Todos los roles existentes. Útil para seeds y comprobaciones.</summary>
     public static readonly IReadOnlyList<string> All = new[]
     {
-        SuperAdmin, Director, Maintenance, Secretary, Professor, Student, YearHead
+        SuperAdmin, Director, Maintenance, Secretary, Professor, Student, YearHead, Family
     };
 }

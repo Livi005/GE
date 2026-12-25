@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolManagement.Api.Extensions;
 using SchoolManagement.Application.ApplicationServices.IServices;
 using SchoolManagement.Application.ApplicationServices.Maps_Dto;
@@ -28,6 +29,7 @@ public class IdentityController : ControllerBase
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] LoginDto dto, CancellationToken ct)
     {
@@ -60,6 +62,7 @@ public class IdentityController : ControllerBase
     [Authorize]
     public async Task<IActionResult> ChangePassword([FromQuery] string userName, [FromBody] ChangePasswordDto dto, CancellationToken ct)
     {
+        if (!string.Equals(User.Identity?.Name, userName, StringComparison.OrdinalIgnoreCase)) return Forbid();
         var result = await _service.ChangePasswordAsync(userName, dto, ct);
         return this.ToActionResult(result);
     }
@@ -72,5 +75,8 @@ public class IdentityController : ControllerBase
     [HttpDelete("me")]
     [Authorize]
     public async Task<IActionResult> DeleteMyAccount([FromQuery] string userName, CancellationToken ct)
-        => this.ToActionResult(await _service.DeleteMyAccountAsync(userName, ct));
+        {
+        if (!string.Equals(User.Identity?.Name, userName, StringComparison.OrdinalIgnoreCase)) return Forbid();
+        return this.ToActionResult(await _service.DeleteMyAccountAsync(userName, ct));
+    }
 }

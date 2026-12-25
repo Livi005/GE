@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 using SchoolManagement.Domain.Common;
 using SchoolManagement.Domain.Entities;
 using SchoolManagement.Domain.Notifications;
@@ -24,7 +25,8 @@ public static class InitializerExtensions
 
 public class ContextInitializer
 {
-    private const string DemoPassword = "Admin123!";
+    private readonly IConfiguration _configuration;
+    private string DemoPassword => _configuration["Demo:Password"] ?? throw new InvalidOperationException("Configure Demo__Password");
 
     private readonly Context _context;
     private readonly UserManager<User> _userManager;
@@ -35,12 +37,13 @@ public class ContextInitializer
         Context context,
         UserManager<User> userManager,
         RoleManager<IdentityRole> roleManager,
-        ILogger<ContextInitializer> logger)
+        ILogger<ContextInitializer> logger, IConfiguration configuration)
     {
         _context = context;
         _userManager = userManager;
         _roleManager = roleManager;
         _logger = logger;
+        _configuration = configuration;
     }
 
     public async Task InitializeAsync()
@@ -118,15 +121,15 @@ public class ContextInitializer
         await _context.SaveChangesAsync();
 
         _logger.LogInformation(
-            "✅ Seed completo. Usuarios de prueba con password: {Password}. " +
+            "✅ Seed completo. Usuarios de prueba creados. " +
             "Cursos: {Courses}, Aulas: {Rooms}, Asignaturas: {Subjects}, Profesores: {Profs}, Estudiantes: {Studs}",
-            DemoPassword, courses.Count, classRooms.Count, subjects.Count, professors.Count, students.Count);
+            courses.Count, classRooms.Count, subjects.Count, professors.Count, students.Count);
     }
 
     // -------------------------------------------------------------
     // Roles e institución
     // -------------------------------------------------------------
-    private async Task SeedRolesAsync()
+    public async Task SeedRolesAsync()
     {
         foreach (var role in Roles.All)
         {

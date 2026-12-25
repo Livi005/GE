@@ -1,0 +1,11 @@
+# LOCAL ONLY. Run using -p lyra-demo so its database volume is separate.
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Demo__Enabled: "true"
+      Demo__Password: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
+  web:
+    build:
+      args:
+        VITE_DEMO_MODE: "true"
